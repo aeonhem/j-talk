@@ -264,7 +264,7 @@ internal object BackgroundDictationNotifications {
 
     fun ongoing(ctx: Context): Notification = NotificationCompat.Builder(ctx, WORK_CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_mic)
-        .setContentTitle("Ramblr is transcribing")
+        .setContentTitle("J-Talk is transcribing")
         .setContentText("Finishing your dictation in the background.")
         .setOngoing(true)
         .setOnlyAlertOnce(true)

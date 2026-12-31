@@ -119,7 +119,7 @@ object DictationModePresets {
 
     fun label(mode: DictationMode): String = when (mode) {
         DictationMode.CLOUD -> "Cloud — cloud transcription + cloud cleanup"
-        DictationMode.LOCAL -> "Local — on-device transcription + on-device cleanup, fully offline"
+        DictationMode.LOCAL -> "Local (offline transcription with raw text)"
         DictationMode.FASTEST -> "Fastest — on-device transcription (near-instant) + cloud cleanup"
         DictationMode.CUSTOM -> "Custom"
     }

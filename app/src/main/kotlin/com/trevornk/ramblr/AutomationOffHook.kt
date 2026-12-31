@@ -154,7 +154,7 @@ fun userIdForUid(uid: Int): Int = uid / PER_USER_RANGE
  */
 fun automationOffHookCommand(packageName: String, userId: Int): String =
     "am broadcast -a ${AutomationOffReceiver.ACTION_TURN_OFF} " +
-        "-n $packageName/.AutomationOffReceiver --user $userId"
+        "-n $packageName/com.trevornk.ramblr.AutomationOffReceiver --user $userId"
 
 /**
  * #254: the readable status snapshot behind [AutomationOffReceiver.ACTION_DIAGNOSTIC].
@@ -236,7 +236,7 @@ fun formatDiagnosticSnapshot(s: RamblrDiagnosticSnapshot): String =
  */
 fun automationDiagnosticCommand(packageName: String, userId: Int): String =
     "am broadcast -a ${AutomationOffReceiver.ACTION_DIAGNOSTIC} " +
-        "-n $packageName/.AutomationOffReceiver --user $userId"
+        "-n $packageName/com.trevornk.ramblr.AutomationOffReceiver --user $userId"
 
 /**
  * The user-facing recipe for making an external re-enable actually stick (#254).
@@ -269,7 +269,7 @@ fun automationReEnableVerifyGuidance(): String =
         "2 seconds, send the diagnostic broadcast, and read active_component_enabled from the " +
         "result data. If it is false, run the enable action again. Android can discard a write " +
         "to the accessibility list shortly after it lands, and re-checking is the only reliable " +
-        "way to tell -- Ramblr isn't running at that moment, so it cannot retry for you."
+        "way to tell -- J-Talk isn't running at that moment, so it cannot retry for you."
 
 /**
  * The privileged counterpart shown alongside [automationOffHookCommand] in the same help

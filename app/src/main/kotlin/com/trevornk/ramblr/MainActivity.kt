@@ -86,7 +86,7 @@ class MainActivity : BaseSettingsActivity() {
         val root = vertical(0, 0)
 
         val header = TextView(this).apply {
-            text = "Ramblr"
+            text = "J-Talk"
             textSize = 32f
             setPadding(dp(24), dp(64), dp(24), dp(24))
         }
@@ -214,7 +214,7 @@ class MainActivity : BaseSettingsActivity() {
 
         sections.addView(settingsRow(
             "Privacy",
-            "Apps where Ramblr stays off, turning Ramblr off, automation",
+            "Apps where J-Talk stays off, turning J-Talk off, automation",
             icon = R.drawable.ic_settings_shield,
         ) { startActivity(BehaviorActivity.intent(this, BehaviorActivity.Section.PRIVACY)) })
 
@@ -398,10 +398,10 @@ class MainActivity : BaseSettingsActivity() {
 
         setupRowSub.text = if (setupMode == OnboardingSetupMode.VOICE_KEYBOARD) {
             when {
-                audio && imeEnabled -> "Permission and Ramblr Voice enabled"
-                !audio && !imeEnabled -> "Audio permission and Ramblr Voice needed"
+                audio && imeEnabled -> "Permission and J-Talk Voice enabled"
+                !audio && !imeEnabled -> "Audio permission and J-Talk Voice needed"
                 !audio -> "Audio permission needed"
-                else -> "Ramblr Voice needs enabling"
+                else -> "J-Talk Voice needs enabling"
             }
         } else {
             SetupActivity.subtitle(hasAudio = audio, hasAccessibility = acc)
@@ -426,7 +426,7 @@ class MainActivity : BaseSettingsActivity() {
         when (InvocationGuardRail.staleComponentAction(this)) {
             StaleComponentAction.REPAIR_TO_ACTIVE ->
                 if (InvocationSecureSettings.repairToActiveComponent(this)) {
-                    toast("Ramblr's accessibility service was restored")
+                    toast("J-Talk's accessibility service was restored")
                     // #254: the repair just fixed the very condition the notification reports, so
                     // drop it here rather than leaving it until the next worker tick.
                     ServiceRecoveryNotifications.cancel(this)
@@ -458,7 +458,7 @@ class MainActivity : BaseSettingsActivity() {
 
         statusSubtitle.text = when {
             !ready -> "Setup required — tap to finish setup"
-            setupMode == OnboardingSetupMode.VOICE_KEYBOARD -> "Ready — select Ramblr Voice to dictate"
+            setupMode == OnboardingSetupMode.VOICE_KEYBOARD -> "Ready — select J-Talk Voice to dictate"
             else -> "Ready — tap the overlay dot to dictate"
         }
         statusSubtitle.setTextColor(if (ready) attrColor(com.google.android.material.R.attr.colorPrimary) else attrColor(android.R.attr.textColorSecondary))
@@ -526,7 +526,7 @@ class MainActivity : BaseSettingsActivity() {
             visibility = View.GONE
         }
         banner.addView(TextView(this).apply {
-            text = "Ramblr was turned off by the system shortcut switch"
+            text = "J-Talk was turned off by the system shortcut switch"
             textSize = 16f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(attrColor(android.R.attr.textColorPrimary))
@@ -579,7 +579,7 @@ class MainActivity : BaseSettingsActivity() {
             visibility = View.GONE
         }
         banner.addView(TextView(this).apply {
-            text = "Ramblr's accessibility service was turned off"
+            text = "J-Talk's accessibility service was turned off"
             textSize = 16f
             setTypeface(typeface, android.graphics.Typeface.BOLD)
             setTextColor(attrColor(android.R.attr.textColorPrimary))
@@ -613,7 +613,7 @@ class MainActivity : BaseSettingsActivity() {
         // writes bypass the invisible-toggle sync, and here that's exactly what we want: restore
         // enabled_accessibility_services without the OS "helpfully" re-syncing shortcuts).
         if (InvocationSecureSettings.reEnableService(this)) {
-            toast("Ramblr re-enabled")
+            toast("J-Talk re-enabled")
             refresh()
             return
         }
@@ -726,10 +726,10 @@ class MainActivity : BaseSettingsActivity() {
     }
 
     private fun showOnboardingIntro() {
-        val page = OnboardingPage(this, "Welcome to Ramblr")
+        val page = OnboardingPage(this, "Welcome to J-Talk")
         page.paragraph(
             "Choose how to start dictation. The floating button uses Android Accessibility. " +
-                "Ramblr Voice is a keyboard you enable in Android. Both need microphone access."
+                "J-Talk Voice is a keyboard you enable in Android. Both need microphone access."
         )
         page.action("Guided example") {
             page.dialog.dismiss()
@@ -778,7 +778,7 @@ class MainActivity : BaseSettingsActivity() {
         }
         onboardingDialog = android.app.AlertDialog.Builder(this)
             .setTitle("Step 1 of 5: Microphone access")
-            .setMessage("Ramblr needs the microphone to record what you say before transcribing it.")
+            .setMessage("J-Talk needs the microphone to record what you say before transcribing it.")
             .setOnCancelListener { showOnboardingIntro() }
             .setPositiveButton("Allow microphone") { _, _ ->
                 dismissOnboarding()
@@ -796,9 +796,9 @@ class MainActivity : BaseSettingsActivity() {
         onboardingDialog = android.app.AlertDialog.Builder(this)
             .setTitle("Step 1 of 5: Microphone access")
             .setMessage(
-                "Microphone access is turned off for Ramblr, and Android won't ask again from " +
-                    "here. Ramblr can't record without it.\n\n" +
-                    "Tap below to open Ramblr's App info, then choose Permissions → Microphone " +
+                "Microphone access is turned off for J-Talk, and Android won't ask again from " +
+                    "here. J-Talk can't record without it.\n\n" +
+                    "Tap below to open J-Talk's App info, then choose Permissions → Microphone " +
                     "→ Allow, and come back here."
             )
             .setOnCancelListener { showOnboardingIntro() }
@@ -826,21 +826,21 @@ class MainActivity : BaseSettingsActivity() {
         // isBlocked() is now false the button correctly points at Accessibility Settings instead.
         val blocked = RestrictedSettingsCheck.isBlocked(this)
         val message = if (blocked) {
-            "Ramblr uses Android's Accessibility service for one narrow reason: to insert " +
+            "J-Talk uses Android's Accessibility service for one narrow reason: to insert " +
                 "dictated text into whatever text field is currently focused. It doesn't replace your " +
                 "keyboard and doesn't run background automation.\n\n" +
-                "\u26a0\ufe0f Since Ramblr was installed outside the Play Store, Android blocks the " +
+                "\u26a0\ufe0f Since J-Talk was installed outside the Play Store, Android blocks the " +
                 "Accessibility toggle by default (a security feature, not a bug) until you allow it " +
                 "once per install.\n\n" +
-                "Tap below to open Ramblr's App info, then:\n" +
+                "Tap below to open J-Talk's App info, then:\n" +
                 "1. Tap the \u22ee menu in the top-right corner\n" +
                 "2. Choose \"Allow restricted settings\"\n" +
                 "3. Come back here"
         } else {
-            "Ramblr uses Android's Accessibility service for one narrow reason: to insert " +
+            "J-Talk uses Android's Accessibility service for one narrow reason: to insert " +
                 "dictated text into whatever text field is currently focused. It doesn't replace your " +
                 "keyboard and doesn't run background automation.\n\n" +
-                "On the next screen, look for \"Ramblr\" in the list and turn it on."
+                "On the next screen, look for \"J-Talk\" in the list and turn it on."
         }
         onboardingDialog = android.app.AlertDialog.Builder(this)
             .setTitle("Step 2 of 5: Turn on Accessibility")
@@ -865,11 +865,11 @@ class MainActivity : BaseSettingsActivity() {
 
     private fun showOnboardingVoiceKeyboardStep() {
         onboardingDialog = android.app.AlertDialog.Builder(this)
-            .setTitle("Step 2 of 5: Enable Ramblr Voice")
+            .setTitle("Step 2 of 5: Enable J-Talk Voice")
             .setMessage(
                 "Android controls which keyboards are enabled. On the next screen, enable " +
-                    "Ramblr Voice, then return here. Ramblr will not enable or select itself.\n\n" +
-                    "When you want to dictate, select Ramblr Voice using Android's keyboard switch."
+                    "J-Talk Voice, then return here. J-Talk will not enable or select itself.\n\n" +
+                    "When you want to dictate, select J-Talk Voice using Android's keyboard switch."
             )
             .setOnCancelListener { showOnboardingIntro() }
             .setPositiveButton("Open Keyboard Settings") { _, _ ->
@@ -982,39 +982,18 @@ class MainActivity : BaseSettingsActivity() {
         dialog.show()
     }
 
-    /**
-     * Cleanup onboarding step (#98, revised): optional, off by default, same Local/Cloud shape
-     * as Transcription. Neither Cloud nor On-device is labeled "recommended" here -- there is no
-     * verified latency data comparing Gemini vs OpenAI (the "Gemini is faster" idea floating
-     * around this project traced back to an unverifiable eval-report reference that turned out
-     * not to exist in the repo, and a real live side-by-side check found Gemini's latency
-     * inconsistent, sometimes much slower, not clearly faster). Cloud vs Local is described
-     * factually (cloud needs a key and network; on-device can be slow on a phone under memory
-     * pressure, as Trevor's was independently measured to be) without a speed claim on either
-     * side; if Cloud is chosen, [showOnboardingCloudProviderChoiceStep] lets the user pick
-     * Gemini or OpenAI directly with no bias toward either.
-     */
     private fun showOnboardingCleanupStep() {
         markOnboardingStep(STEP_CLEANUP)
-        val recommendedLocal = LOCAL_CLEANUP_MODEL_CATALOG.firstOrNull { it.recommended } ?: LOCAL_CLEANUP_MODEL_CATALOG.first()
         onboardingDialog = android.app.AlertDialog.Builder(this)
             .setTitle("Step 4 of 5: Clean up dictation with AI? (optional)")
             .setMessage(
-                "Cleanup rewrites your raw dictation to fix grammar, punctuation, and filler words — " +
-                    "off by default.\n\nCloud: uses your own API key (Gemini or OpenAI, your choice) — " +
-                    "no download, and doesn't compete with your phone's other apps for memory.\n\n" +
-                    "On-device: downloads \"${recommendedLocal.name}\" and keeps the text on this phone, " +
-                    "but on a phone that's also running lots of other apps, it can sometimes be too slow " +
-                    "to finish and fall back to raw text."
+                "Cloud cleanup sends your transcript to a provider to fix grammar, punctuation, and filler words. " +
+                    "It requires your API key. Skip this step to keep the raw transcript."
             )
             .setCancelable(false)
             .setPositiveButton("Use cloud") { _, _ ->
                 dismissOnboarding()
                 showOnboardingCloudProviderChoiceStep()
-            }
-            .setNegativeButton("Use on-device") { _, _ ->
-                dismissOnboarding()
-                enableOnboardingCleanupLocal(recommendedLocal) { showOnboardingStreamingStep() }
             }
             // #174: the label asserts an end state ("leave off"), so the handler must actually
             // write it. A pure no-op diverged from the label whenever onboarding re-ran on a
@@ -1022,7 +1001,7 @@ class MainActivity : BaseSettingsActivity() {
             // picked "leave off" and finished with cleanup still enabled. A user re-running
             // setup and choosing this option is expressing intent about the end state, not
             // asking to preserve whatever was configured before.
-            .setNeutralButton("Skip (leave off)") { _, _ ->
+            .setNegativeButton("Skip (leave off)") { _, _ ->
                 dismissOnboarding()
                 PostProcessingToggle.setEnabled(this, false)
                 showOnboardingStreamingStep()
@@ -1071,53 +1050,6 @@ class MainActivity : BaseSettingsActivity() {
             // cloud config is seeded until a provider is actually picked above.
             .setNeutralButton("Back") { _, _ -> dismissOnboarding(); showOnboardingCleanupStep() }
             .show()
-    }
-
-    /**
-     * Onboarding step 4's "Use on-device" branch.
-     *
-     * Ordering matters (#153): a non-free model must not be *selected* until its license is
-     * accepted. This used to write the selection first and prompt afterwards, so cancelling
-     * the license dialog left cleanup enabled and pointed at a model that was never
-     * installed -- the exact slip F-Droid review caught in fdroiddata!42401.
-     *
-     * Sequencing matters too (#170): the caller used to invoke this and then advance the wizard
-     * on the very next line, but for a not-yet-installed model this only *starts* an
-     * asynchronous license dialog, so step 5 and FINISH SETUP stacked over an unanswered consent
-     * prompt. [advance] is therefore run by [OnboardingCleanupLocalFlow] instead -- after the
-     * license is answered, either way, and never before. See that object for the full rule.
-     */
-    private fun enableOnboardingCleanupLocal(model: Model, advance: () -> Unit) {
-        OnboardingCleanupLocalFlow.start(
-            isInstalled = ModelDownloader.isInstalled(this, model),
-            commit = { commitOnboardingCleanupLocal(model) },
-            advance = advance,
-            requestConsent = { onAccepted, onDeclined ->
-                downloadModelWithLicenseConsent(
-                    model,
-                    onStarted = {
-                        onAccepted()
-                        toast("Downloading ${model.name}...")
-                    },
-                    onDeclined = onDeclined,
-                )
-            },
-        )
-    }
-
-    /** Persists the local-cleanup selection for [model]. Split out of
-     *  [enableOnboardingCleanupLocal] so it can be gated behind license consent (#153). */
-    private fun commitOnboardingCleanupLocal(model: Model) {
-        prefs().edit()
-            .putBoolean("use_post_processing", true)
-            .putString(KEY_LOCAL_CLEANUP_MODEL_NAME, model.archive)
-            .apply()
-        // #37/#52 follow-up: add/update only the LOCAL floor entry, never overwrite the whole
-        // chain (see ProviderChain.withLocalFloor's kdoc -- the same real regression Trevor hit
-        // live applies here too, even though onboarding usually runs on a fresh chain).
-        ProviderChainStore.save(this, ProviderChainStore.load(this).withLocalFloor(model.archive))
-        CloudFeatureToggle.setCleanupEnabled(this, false)
-        refresh()
     }
 
     /** The dialog in [showOnboardingCleanupStep] already explains that Cloud cleanup sends text
@@ -1250,7 +1182,6 @@ class MainActivity : BaseSettingsActivity() {
         private const val STATE_ONBOARDING_INTRO_SHOWN = "state_onboarding_intro_shown"
         private const val KEY_STREAMING_PREVIEW = "streaming_preview_enabled"
         private const val KEY_STREAMING_MODEL_NAME = "streaming_model_name"
-        private const val KEY_LOCAL_CLEANUP_MODEL_NAME = "local_cleanup_model_name"
 
         /** Furthest onboarding dialog reached, persisted so the callback-chained steps 4/5 resume
          *  at the right place after process death rather than restarting from the mode step (#L15).

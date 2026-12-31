@@ -272,7 +272,7 @@ class DictationRuntimeIncrementalDecodeTest {
     }
 
     private fun installVadModel() {
-        val dir = ModelDownloader.modelDir(app, SILERO_VAD_MODEL).apply { mkdirs() }
+        val dir = ModelDownloader.modelDir(app, MODEL_CATALOG.last()).apply { mkdirs() }
         ModelDownloader.completeMarker(dir).writeText("")
         File(dir, SILERO_VAD_MODEL.fileName!!).writeText("fake-vad")
     }

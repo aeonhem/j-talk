@@ -76,14 +76,14 @@ internal fun deliveredNoticeFor(
         BackgroundDelivery.INSERT -> null
         BackgroundDelivery.CLIPBOARD_AND_NOTIFY -> BackgroundNotice(
             title = "Dictation finished",
-            text = (if (historySaved) "The field you dictated into is gone. Your text is on the clipboard and in Ramblr history."
+            text = (if (historySaved) "The field you dictated into is gone. Your text is on the clipboard and in J-Talk history."
             else "The field you dictated into is gone. Your text is on the clipboard.") + cleanup,
             opensHistory = historySaved,
         )
         BackgroundDelivery.NOTIFY_ONLY_EXCLUDED -> BackgroundNotice(
             title = "Dictation finished",
-            text = (if (historySaved) "Ramblr is excluded in the app involved, so nothing was inserted or copied. Your text is in Ramblr history."
-            else "Ramblr is excluded in the app involved, so nothing was inserted, copied or saved.") + cleanup,
+            text = (if (historySaved) "J-Talk is excluded in the app involved, so nothing was inserted or copied. Your text is in J-Talk history."
+            else "J-Talk is excluded in the app involved, so nothing was inserted, copied or saved.") + cleanup,
             opensHistory = historySaved,
         )
         BackgroundDelivery.NOTIFY_ONLY_NOT_RETAINED -> BackgroundNotice(
@@ -101,17 +101,17 @@ enum class BackgroundFailure { NO_SPEECH, TIMED_OUT, FAILED }
 internal fun failureNoticeFor(failure: BackgroundFailure): BackgroundNotice = when (failure) {
     BackgroundFailure.NO_SPEECH -> BackgroundNotice(
         title = "Dictation heard no speech",
-        text = "Ramblr finished in the background but didn't detect any speech.",
+        text = "J-Talk finished in the background but didn't detect any speech.",
         opensHistory = false,
     )
     BackgroundFailure.TIMED_OUT -> BackgroundNotice(
         title = "Dictation timed out",
-        text = "Transcription didn't finish in time and was stopped. Open Ramblr and try again.",
+        text = "Transcription didn't finish in time and was stopped. Open J-Talk and try again.",
         opensHistory = false,
     )
     BackgroundFailure.FAILED -> BackgroundNotice(
         title = "Dictation failed",
-        text = "Ramblr couldn't transcribe your recording in the background. The audio isn't kept; open Ramblr and dictate again.",
+        text = "J-Talk couldn't transcribe your recording in the background. The audio isn't kept; open J-Talk and dictate again.",
         opensHistory = false,
     )
 }

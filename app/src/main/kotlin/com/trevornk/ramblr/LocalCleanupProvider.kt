@@ -2,50 +2,20 @@ package com.trevornk.ramblr
 
 import android.content.Context
 
-/**
- * The LOCAL_LLM waterfall step (#37): cleanup executed on-device via llama.cpp instead of over
- * HTTP. Mirrors the shape of [OmniRoute]/[AnthropicCleanupProvider] -- a small object owning the
- * one thing specific to this provider (here: which model to use) -- but there's no request body
- * to build or response JSON to parse, since [LocalInferenceEngine] already speaks in plain
- * system-prompt/user-text/response-text, not wire bytes.
- *
- * Deliberately reuses [PostProcessor]'s existing prompt constants unchanged (DEV_PROMPT/
- * SIMPLE_PROMPT/STRUCTURED_PROMPT): the same `prompt` string the executor passes to every cloud
- * step becomes the local model's system message, and `text` becomes its user message -- identical
- * to the `messages` array [PostProcessor.buildRequestBody] sends, just executed locally.
- */
+/** Shared prompt rules. J-Talk has no on-device cleanup engine. */
 object LocalCleanupProvider {
     /** Rendered [PostProcessor.SIMPLE_PROMPT] with its vocabulary placeholder stripped cleanly. */
     val RENDERED_SIMPLE_PROMPT: String =
         PostProcessor.interpolateVocabulary(PostProcessor.SIMPLE_PROMPT, emptyList())
 
-    /** The catalog entry the user has actually picked for "Local" cleanup (#50), read from the
-     *  "local_cleanup_model_name" preference and resolved through the installed-aware
-     *  [ModelDownloader.resolveActiveModel] overload (#134). Every production consumer of "which
-     *  local model is active" (the service, ProcessTextActivity, and CleanupActivity's picker)
-     *  routes through that same overload, so an existing device with only LFM2.5 installed and
-     *  the preference never written keeps resolving to its installed model after the #134
-     *  default flip instead of landing on a not-installed recommended entry (which would make
-     *  [ModelDownloader.localCleanupModelFile] return null and silently disable local cleanup).
-     *
-     *  (The old `MODEL` constant -- a hardcoded [LOCAL_CLEANUP_MODEL] fallback only this
-     *  function consulted -- was removed with the centralization: a second, catalog-order-blind
-     *  default is exactly the divergence #134 had to fix.) */
-    fun selectedModel(ctx: Context): Model {
-        val prefs = ctx.getSharedPreferences("ramblr", Context.MODE_PRIVATE)
-        val archive = prefs.getString("local_cleanup_model_name", "") ?: ""
-        return ModelDownloader.resolveActiveModel(LOCAL_CLEANUP_MODEL_CATALOG, archive) {
-            ModelDownloader.isInstalled(ctx, it)
-        }
-    }
+    /** Keep saved local entries for TinyASR speech recognition only. */
+    fun cleanupChain(context: Context): ProviderChain =
+        ProviderChain(ProviderChainStore.load(context).entries.filterNot { it.kind == ProviderKind.LOCAL })
 
-    /**
-     * The system prompt [CleanupWaterfallExecutor]'s LOCAL_LLM step should actually send for the
-     * currently [selectedModel]. Context-reading wrapper only -- the selection itself lives in
-     * [systemPromptFor], which is unit-testable without a Context (no Robolectric here, so
-     * pure-logic extraction is how the rest of this module stays covered).
-     */
-    fun selectedSystemPrompt(ctx: Context): String = systemPromptFor(selectedModel(ctx))
+    @Suppress("UNUSED_PARAMETER")
+    fun selectedModel(ctx: Context): Model? = null
+
+    fun selectedSystemPrompt(ctx: Context): String = selectedModel(ctx)?.let(::systemPromptFor) ?: RENDERED_SIMPLE_PROMPT
 
     /**
      * The model's own [Model.localSystemPrompt] when it declares one (a fine-tuned model like

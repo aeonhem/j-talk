@@ -143,7 +143,7 @@ class DictationRuntimeIncrementalLocalTest {
     }
 
     private fun installFakeVadFile() {
-        val vadDir = ModelDownloader.modelDir(app, SILERO_VAD_MODEL).apply { mkdirs() }
+        val vadDir = ModelDownloader.modelDir(app, MODEL_CATALOG.last()).apply { mkdirs() }
         ModelDownloader.completeMarker(vadDir).writeText("ok")
         File(vadDir, SILERO_VAD_MODEL.fileName!!).writeBytes(byteArrayOf(1, 2, 3, 4))
     }
@@ -195,7 +195,7 @@ class DictationRuntimeIncrementalLocalTest {
         BenchmarkLogger.logFile(app).delete()
         app.getSharedPreferences("ramblr", Context.MODE_PRIVATE).edit()
             .putBoolean("use_local", true)
-            .putString("model_name", "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8")
+            .putString("model_name", MODEL_CATALOG.last().archive)
             .putBoolean("post_processing_enabled", false)
             .commit()
         installFakeVadFile()

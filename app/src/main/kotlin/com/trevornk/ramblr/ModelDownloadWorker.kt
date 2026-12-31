@@ -33,7 +33,7 @@ class ModelDownloadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, 
     override fun doWork(): Result {
         val archive = inputData.getString(KEY_ARCHIVE)
             ?: return Result.failure(errorData("Missing archive name"))
-        val model = (MODEL_CATALOG + STREAMING_MODEL_CATALOG + LOCAL_CLEANUP_MODEL_CATALOG + VAD_MODEL_CATALOG).firstOrNull { it.archive == archive }
+        val model = MODEL_CATALOG.firstOrNull { it.archive == archive }
             ?: return Result.failure(errorData("Unknown model: $archive"))
         val access = ModelDownloadAccess.forArchive(archive)
         val generation = inputData.getString(KEY_GENERATION)
@@ -86,13 +86,6 @@ class ModelDownloadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, 
 
         val failed = failure ?: run {
             DownloadNotifications.postSuccess(applicationContext, archive, model.name)
-            if (model.isLocalCleanup) {
-                // A re-download replaces the GGUF in place, but LocalCleanupModelHolder still holds
-                // an mmap of the previous file keyed by the (unchanged) path and would serve stale
-                // weights until the 5-minute idle unload. Drop the held instance so the next cleanup
-                // loads the freshly downloaded file (L9).
-                LocalCleanupModelHolder.releaseAsync()
-            }
             notifyServiceModelReady(archive)
             return Result.success()
         }
@@ -149,7 +142,10 @@ class ModelDownloadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, 
         val reloadKind = reloadKindFor(archive) ?: return
         WhisperAccessibilityService.instance?.let { service ->
             when (reloadKind) {
-                ModelReloadKind.TRANSCRIPTION -> service.reloadModel()
+                ModelReloadKind.TRANSCRIPTION -> {
+                    service.reloadModel()
+                    service.reloadStreamingModel()
+                }
                 ModelReloadKind.STREAMING -> service.reloadStreamingModel()
                 ModelReloadKind.LOCAL_CLEANUP, ModelReloadKind.VAD -> {}
             }
@@ -203,17 +199,9 @@ class ModelDownloadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, 
         fun isInFlight(state: WorkInfo.State?): Boolean =
             state == WorkInfo.State.ENQUEUED || state == WorkInfo.State.RUNNING
 
-        /** Which running-service reload (if any) a freshly-downloaded [archive] needs (#H5),
-         *  determined by which catalog owns it. Streaming and local-cleanup catalogs are checked
-         *  first since their archive names are disjoint from the offline catalog; an unknown
-         *  archive returns null (nothing to reload). */
-        fun reloadKindFor(archive: String): ModelReloadKind? = when {
-            STREAMING_MODEL_CATALOG.any { it.archive == archive } -> ModelReloadKind.STREAMING
-            LOCAL_CLEANUP_MODEL_CATALOG.any { it.archive == archive } -> ModelReloadKind.LOCAL_CLEANUP
-            VAD_MODEL_CATALOG.any { it.archive == archive } -> ModelReloadKind.VAD
-            MODEL_CATALOG.any { it.archive == archive } -> ModelReloadKind.TRANSCRIPTION
-            else -> null
-        }
+        /** TinyASR packs serve both catalogs. Always reload the transcription model. */
+        fun reloadKindFor(archive: String): ModelReloadKind? =
+            if (MODEL_CATALOG.any { it.archive == archive }) ModelReloadKind.TRANSCRIPTION else null
 
         /** Give up after this many attempts of a transient failure -- bounded so a
          *  persistently-broken URL (404 reads as an IOException) can't retry forever (#86). */
@@ -254,6 +242,7 @@ class ModelDownloadWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, 
          * Requests during explicit removal are coalesced away until removal finishes.
          */
         fun enqueue(ctx: Context, model: Model): Boolean {
+            if (model !in MODEL_CATALOG) return false
             if (!ModelLicenseConsent.canDownload(ctx, model)) return false
             ModelDownloadAccess.forArchive(model.archive).enqueue { generation ->
                 val request = OneTimeWorkRequestBuilder<ModelDownloadWorker>()

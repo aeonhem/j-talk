@@ -79,6 +79,44 @@ class PinnedModelDownloadTest {
         server.enqueue(MockResponse.Builder().body(Buffer().write(bytes)).build())
     }
 
+    private fun gzip(data: ByteArray): ByteArray {
+        val buffer = java.io.ByteArrayOutputStream()
+        java.util.zip.GZIPOutputStream(buffer).use { it.write(data) }
+        return buffer.toByteArray()
+    }
+
+    @Test fun `TinyASR verifies compressed pins and publishes both expanded files together`() {
+        val asr = gzip(encoder)
+        val vad = gzip(tokens)
+        model = model.copy(files = listOf(pin("en-es-it-pt.tzf.gz", asr), pin("silero_vad.onnx.gz", vad)))
+        enqueue(asr)
+        enqueue(vad)
+        val states = run()
+        assertEquals(states.toString(), DownloadState.Done, states.last())
+        assertEquals(setOf(".complete", "en-es-it-pt.tzf", "silero_vad.onnx"), installed.list()!!.toSet())
+        assertArrayEquals(encoder, File(installed, "en-es-it-pt.tzf").readBytes())
+        assertArrayEquals(tokens, File(installed, "silero_vad.onnx").readBytes())
+        assertFalse(staging.exists())
+    }
+
+    @Test fun `a corrupt gzip with matching hash cannot publish a partial pack`() {
+        val asr = gzip(encoder)
+        val vad = gzip(tokens).dropLast(3).toByteArray()
+        model = model.copy(files = listOf(pin("en-es-it-pt.tzf.gz", asr), pin("silero_vad.onnx.gz", vad)))
+        enqueue(asr)
+        enqueue(vad)
+        assertTrue(run().error is ModelInstallException)
+        assertFalse(ModelDownloader.isInstalledDir(installed))
+    }
+
+    @Test fun `an empty gzip cannot mark an empty recognizer installed`() {
+        val empty = gzip(byteArrayOf())
+        model = model.copy(files = listOf(pin("en-es-it-pt.tzf.gz", empty)))
+        enqueue(empty)
+        assertTrue(run().error is ModelInstallException)
+        assertFalse(ModelDownloader.isInstalledDir(installed))
+    }
+
     private fun enqueueSuffix(bytes: ByteArray, offset: Int) {
         server.enqueue(MockResponse.Builder().code(206)
             .addHeader("Content-Range", "bytes $offset-${bytes.lastIndex}/${bytes.size}")

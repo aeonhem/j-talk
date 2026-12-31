@@ -464,24 +464,8 @@ object BoundedBlockingCall {
     private const val MIN_WAIT_MS = 50L
 }
 
-/** Production [LocalInferenceEngine]: drives the vendored/adapted llama.cpp JNI wrapper through
- *  [LocalCleanupModelHolder], which keeps the model loaded across dictations instead of paying a
- *  full GGUF load per call (#74). See [LlamaCppInference] for the native binding itself.
- *  [BoundedBlockingCall] (#92) ensures a single slow/stuck native decode can never hang this call
- *  past [deadlineAtMs] -- see its kdoc for why the accumulator's own per-piece deadline check
- *  isn't enough on its own. */
+/** Old saved routes can still contain LOCAL_LLM. Let the waterfall try its next step. */
 object RealLocalInferenceEngine : LocalInferenceEngine {
-    /** Longest [prepare] waits for a load. Generous: a cold load of a ~350 MB GGUF on a slow phone. */
-    private const val PREPARE_TIMEOUT_MS = 60_000L
-
-    override fun prepare(modelPath: String) {
-        runCatching {
-            BoundedBlockingCall.runWithDeadline(System.currentTimeMillis() + PREPARE_TIMEOUT_MS) {
-                LocalCleanupModelHolder.withInference(modelPath) { /* load only */ }
-            }
-        }
-    }
-
     override fun complete(
         systemPrompt: String,
         userText: String,
@@ -489,60 +473,8 @@ object RealLocalInferenceEngine : LocalInferenceEngine {
         deadlineAtMs: Long,
         isCancelled: () -> Boolean,
     ): LocalInferenceResult =
-        try {
-            if (isCancelled()) {
-                LocalInferenceResult.Cancelled
-            } else {
-                val text = BoundedBlockingCall.runWithDeadline(deadlineAtMs) {
-                    LocalCleanupModelHolder.withInference(modelPath) { inference ->
-                        inference.complete(systemPrompt, userText, deadlineAtMs, isCancelled)
-                    }
-                }
-                when {
-                    text == null -> LocalInferenceResult.TimedOut("Local cleanup timed out")
-                    text.isNotBlank() -> validated(systemPrompt, userText, text)
-                    else -> LocalInferenceResult.Failure("Local model produced an empty response")
-                }
-            }
-        } catch (e: Throwable) {
-            // Broad catch is deliberate: this boundary must absorb everything up to and
-            // including UnsatisfiedLinkError so a native problem fails the LOCAL_LLM step
-            // cleanly instead of crashing the accessibility service. Note that since the
-            // native build wiring landed (#37), UnsatisfiedLinkError here indicates a real
-            // packaging regression, not an expected gap (#87 item 5).
-            //
-            // Actually logged now (#96): a prior version of this comment *claimed* the failure
-            // was logged but never called Log.e, which meant every real local-cleanup failure
-            // (a fast-throwing load error, an OOM, a native crash) was silently swallowed into a
-            // generic toast with no way to diagnose it from logcat -- exactly the gap that made
-            // this failure mode invisible until adb-level thread/timing correlation exposed it.
-            android.util.Log.e("RealLocalInferenceEngine", "Local cleanup inference failed for $modelPath", e)
-            if (isCancelled()) LocalInferenceResult.Cancelled
-            else LocalInferenceResult.Failure(e.message ?: "Local inference failed")
-        }
-
-    /**
-     * Gates non-blank model output through [LocalCleanupOutputValidator] (#155) instead of
-     * accepting any non-blank string, which was this engine's entire prior contract.
-     *
-     * A rejection becomes a [LocalInferenceResult.Failure], never [LocalInferenceResult.Cancelled]:
-     * bad local output is this one step failing, so it must fall through to the next waterfall
-     * step (or raw-text injection) exactly like a timeout does -- see [LocalInferenceResult.TimedOut]'s
-     * kdoc for the live regression caused by conflating the two.
-     */
-    private fun validated(systemPrompt: String, userText: String, text: String): LocalInferenceResult =
-        when (val verdict = LocalCleanupOutputValidator.validate(userText, systemPrompt, text)) {
-            is LocalCleanupValidation.Valid -> LocalInferenceResult.Success(text)
-            is LocalCleanupValidation.Rejected -> {
-                // Log the reason, not the text: the prompt-echo case exists precisely because
-                // the output can contain the user's private vocabulary terms.
-                android.util.Log.w(
-                    "RealLocalInferenceEngine",
-                    "Rejected local cleanup output: ${verdict.reason} -- ${verdict.detail}",
-                )
-                LocalInferenceResult.Failure("Local cleanup output rejected (${verdict.reason})")
-            }
-        }
+        if (isCancelled()) LocalInferenceResult.Cancelled
+        else LocalInferenceResult.Failure("On-device cleanup is unavailable")
 }
 
 /** Production [CleanupHttpTransport]: a plain POST with per-step connect/read timeouts (ADR-0001). */

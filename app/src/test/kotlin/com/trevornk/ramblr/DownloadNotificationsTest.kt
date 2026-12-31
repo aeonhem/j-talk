@@ -49,13 +49,13 @@ class DownloadNotificationsTest {
     }
 
     @Test fun `notificationId differs across the real catalog, so concurrent downloads don't collide`() {
-        val all = MODEL_CATALOG + STREAMING_MODEL_CATALOG + LOCAL_CLEANUP_MODEL_CATALOG
+        val all = MODEL_CATALOG
         val ids = all.map { DownloadNotifications.notificationId(it.archive) }
         assertEquals(ids.size, ids.toSet().size)
     }
 
     @Test fun `notificationId is never negative, since it's used as a notification id`() {
-        val all = MODEL_CATALOG + STREAMING_MODEL_CATALOG + LOCAL_CLEANUP_MODEL_CATALOG
+        val all = MODEL_CATALOG
         for (model in all) {
             assertTrue(DownloadNotifications.notificationId(model.archive) >= 0)
         }
@@ -76,7 +76,7 @@ class DownloadNotificationsTest {
     }
 
     @Test fun `resultNotificationId differs from the in-progress id, so WorkManager tearing down the foreground notification can't race-cancel it`() {
-        val all = MODEL_CATALOG + STREAMING_MODEL_CATALOG + LOCAL_CLEANUP_MODEL_CATALOG
+        val all = MODEL_CATALOG
         for (model in all) {
             assertNotEquals(
                 DownloadNotifications.notificationId(model.archive),

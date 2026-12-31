@@ -90,12 +90,12 @@ object ServiceRecoveryNotifications {
      */
     private fun build(ctx: Context): Notification = NotificationCompat.Builder(ctx, CHANNEL_ID)
         .setSmallIcon(R.drawable.ic_mic)
-        .setContentTitle("Ramblr was turned off")
+        .setContentTitle("J-Talk was turned off")
         .setContentText("Its accessibility service is off. Tap to turn it back on.")
         .setStyle(
             NotificationCompat.BigTextStyle().bigText(
-                "Ramblr's accessibility service was switched off by something other than Ramblr, " +
-                    "so dictation won't work until it's back on. If an automation app turns Ramblr " +
+                "J-Talk's accessibility service was switched off by something other than J-Talk, " +
+                    "so dictation won't work until it's back on. If an automation app turns J-Talk " +
                     "off for banking apps, its re-enable step may not have taken effect."
             )
         )

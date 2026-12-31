@@ -287,7 +287,7 @@ class DictationRuntimePauseTest {
     }
 
     @Test fun `silence auto-stop gets a fresh window on resume and is not fed while paused`() {
-        val dir = ModelDownloader.modelDir(app, SILERO_VAD_MODEL).apply { mkdirs() }
+        val dir = ModelDownloader.modelDir(app, MODEL_CATALOG.last()).apply { mkdirs() }
         ModelDownloader.completeMarker(dir).writeText("")
         File(dir, SILERO_VAD_MODEL.fileName!!).writeText("fake-vad")
         SilenceAutoStopToggle.setEnabled(app, true)

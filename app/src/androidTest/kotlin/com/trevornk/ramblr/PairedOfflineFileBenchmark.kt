@@ -93,7 +93,7 @@ class PairedOfflineFileBenchmark {
                 checkpoint("initializeNativeLibrary")
                 val nativeStart = SystemClock.elapsedRealtimeNanos()
                 try {
-                    SherpaOfflineFileDecoder.initializeNativeLibrary()
+                    TinyAsrNative
                 } finally {
                     metadata.put("nativeLibraryInitNs", SystemClock.elapsedRealtimeNanos() - nativeStart)
                 }
@@ -102,11 +102,11 @@ class PairedOfflineFileBenchmark {
                 val warmup = FloatArray(2 * SAMPLE_RATE) { i ->
                     (0.1 * sin(2 * PI * 440 * i / SAMPLE_RATE)).toFloat()
                 }
-                fun openArm(arm: Arm): SherpaOfflineFileDecoder {
+                fun openArm(arm: Arm): TinyAsrOfflineFileDecoder {
                     checkpoint("load${arm.name}")
                     return arms.getValue(arm).open(modelDir)
                 }
-                fun prime(arm: Arm, decoder: SherpaOfflineFileDecoder) {
+                fun prime(arm: Arm, decoder: TinyAsrOfflineFileDecoder) {
                     checkpoint("prime${arm.name}")
                     checkOffline("prime${arm.name}")
                     val result = decoder.decode(warmup, SAMPLE_RATE)
@@ -163,7 +163,7 @@ class PairedOfflineFileBenchmark {
         pcmDir: File,
         plan: List<Clip>,
         arms: Map<Arm, ArmRun>,
-        decoders: Map<Arm, SherpaOfflineFileDecoder>,
+        decoders: Map<Arm, TinyAsrOfflineFileDecoder>,
         runId: String,
         output: FileOutputStream,
         beforePair: (Int) -> Unit,
@@ -298,17 +298,10 @@ class PairedOfflineFileBenchmark {
         fun counts() = JSONObject().put("attempts", attempts)
             .put("nonempty", nonempty).put("silence", silence).put("absent", absent).put("failed", failed)
 
-        fun open(dir: File): SherpaOfflineFileDecoder {
-            val config = checkNotNull(LocalTranscriber.detectModelConfig(dir, threads))
-            val model = config.modelConfig
-            check(model.modelType == "nemo_transducer" && model.provider == "cpu" && model.numThreads == threads)
-            check(model.transducer.encoder == File(dir, "encoder.int8.onnx").path &&
-                model.transducer.decoder == File(dir, "decoder.int8.onnx").path &&
-                model.transducer.joiner == File(dir, "joiner.int8.onnx").path &&
-                model.tokens == File(dir, "tokens.txt").path) { "Unexpected Parakeet model config" }
+        fun open(dir: File): TinyAsrOfflineFileDecoder {
             val start = SystemClock.elapsedRealtimeNanos()
             return try {
-                SherpaOfflineFileDecoder(config)
+                TinyAsrOfflineFileDecoder(dir, threads)
             } finally {
                 metadata.put("modelLoadNs", SystemClock.elapsedRealtimeNanos() - start)
             }
@@ -324,10 +317,10 @@ class PairedOfflineFileBenchmark {
 
     private companion object {
         const val SCHEMA_VERSION = 1
-        const val MODEL_ID = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
+        const val MODEL_ID = "tinyasr-en-es-it-pt"
         // #421 app catalog re-pin, December 2026. The host verifies this digest before extracting.
         const val ARCHIVE_SHA256 = "a2bc508667e1016024d4a335627c1f3d866a0b9e70a2279fed299b18e756e3d1"
-        val MODEL_FILES = setOf("encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx", "tokens.txt")
+        val MODEL_FILES = setOf("en-es-it-pt.tzf", "silero_vad.onnx")
         val MODEL_DIGEST_LINE = Regex("([0-9a-fA-F]{64}) [ *]([a-z0-9.]+)")
         const val CONFIGURED_THREADS = 2
         const val SAMPLE_RATE = 16_000

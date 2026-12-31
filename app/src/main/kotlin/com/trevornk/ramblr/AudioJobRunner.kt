@@ -73,12 +73,6 @@ internal class AudioJobRunner(
                 hasCredential = { ProviderCredentialStore.getOrLegacy(context, it).isNotBlank() },
             )
             if (plan.routes.isEmpty()) throw Stop(plan.unavailable ?: JobFailure.NO_PROVIDER)
-            if (vadFile == null && plan.routes.any { it is AudioRoute.Local }) {
-                // Same as live dictation (#139): fetch the ~1 MB VAD model for next time; this job
-                // decodes unsegmented in short chunks instead.
-                runCatching { ModelDownloadWorker.enqueue(context, SILERO_VAD_MODEL) }
-            }
-
             // ---- chunk + transcribe -------------------------------------------------------------
             val totalSamples = decoded.pcmBytes / 2
             val maxChunk = AudioTranscriptionRoutes.maxChunkSamples(plan, vadAvailable = vadFile != null)
@@ -106,7 +100,7 @@ internal class AudioJobRunner(
                                 val t = local ?: LocalTranscriber.create(context, localModel!!).also { local = it }
                                     ?: return@run ChunkAttempt.Error()
                                 try {
-                                    ChunkAttempt.Text(transcribeLocalChunk(t, chunkFile, vadFile))
+                                    ChunkAttempt.Text(t.transcribeFile(chunkFile))
                                 } catch (e: Exception) {
                                     Log.w(TAG, "Local chunk failed: ${e.javaClass.simpleName}")
                                     ChunkAttempt.Error()
@@ -236,16 +230,6 @@ internal class AudioJobRunner(
             return configured.takeIf { ModelDownloader.isInstalledDir(File(filesDir, "models/$it")) }
         }
         return LocalTranscriber.availableModels(context).firstOrNull()
-    }
-
-    private fun transcribeLocalChunk(t: LocalTranscriber, file: File, vadFile: File?): String {
-        val vad = vadFile?.let { SherpaVadHandle.create(it) }
-        return try {
-            if (vad != null) t.transcribeSegmented(file, vad, AudioChunkPlanner.SAMPLE_RATE)
-            else t.transcribe(PcmFileBuffer.readAsFloatArray(file), AudioChunkPlanner.SAMPLE_RATE)
-        } finally {
-            vad?.close()
-        }
     }
 
     private fun transcribeCloudChunk(

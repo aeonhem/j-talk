@@ -64,7 +64,7 @@ class AdvancedSettingsActivity : BaseSettingsActivity() {
 
         root.addView(heading("AI cleanup and styles"))
         root.addView(settingsRow("AI cleanup", "",
-            details = "Turn cleanup on or off and choose cloud cleanup or an on-device cleanup model.",
+            details = "Choose cloud cleanup or keep the raw transcript.",
         ) {
             startActivity(Intent(this, CleanupActivity::class.java))
         }.also { cleanupSub = it.findViewWithTag("subtitle") })
@@ -124,12 +124,12 @@ class AdvancedSettingsActivity : BaseSettingsActivity() {
         cleanupSub.text = routes.cleanup
         promptsSub.text = when {
             !cleanupOn -> "AI cleanup is off. Saved prompts and styles are inactive."
-            !cloudCleanup -> "On-device cleanup uses its own prompt."
+            !cloudCleanup -> "Enable cloud cleanup to use a prompt."
             else -> "Manage cleanup styles, custom prompts, and the quick menu"
         }
         perAppSub.text = when {
             !cleanupOn -> "AI cleanup is off. Saved per-app styles are inactive."
-            !cloudCleanup -> "On-device cleanup uses its own prompt."
+            !cloudCleanup -> "Enable cloud cleanup to use a prompt."
             PerAppPersonaToggle.isEnabled(this) -> "On"
             else -> "Off"
         }

@@ -49,10 +49,7 @@ object VocabularyEditor {
     /** Non-null when the user's current configuration ignores the vocabulary entirely (#185):
      *  cloud transcription off AND no active cleanup path of any kind. Mirrors the real runtime
      *  gates: transcription's `use_local` pref, cleanup's master toggle, [CloudFeatureToggle]'s
-     *  cloud gate, the chain's cleanup-capable entries, and -- for the local path, which applies
-     *  terms via [VocabularyPostCorrector]'s output post-pass since #182 -- an actually
-     *  installed local cleanup model ([ModelDownloader.localCleanupModelFile] non-null, the same
-     *  check the executor's LOCAL_LLM branch fails on). */
+     *  cloud gate and the chain’s cleanup-capable entries. */
     fun localOnlyNote(context: Context): String? {
         val cloudTranscription = !prefs(context).getBoolean("use_local", true)
         val cleanupOn = PostProcessingToggle.isEnabled(context)
@@ -60,13 +57,10 @@ object VocabularyEditor {
         val cloudCleanup = cleanupOn &&
             CloudFeatureToggle.cleanupEnabled(context) &&
             cleanupEntries.any { it.kind != ProviderKind.LOCAL }
-        val localCleanup = cleanupOn &&
-            cleanupEntries.any { it.kind == ProviderKind.LOCAL } &&
-            ModelDownloader.localCleanupModelFile(context, LocalCleanupProvider.selectedModel(context)) != null
         return VocabularyTerms.localOnlyNote(
             cloudTranscriptionActive = cloudTranscription,
             cloudCleanupActive = cloudCleanup,
-            localCleanupActive = localCleanup,
+            localCleanupActive = false,
         )
     }
 

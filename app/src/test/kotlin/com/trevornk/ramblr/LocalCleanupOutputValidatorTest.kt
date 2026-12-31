@@ -157,7 +157,7 @@ class LocalCleanupOutputValidatorTest {
     }
 
     @Test fun `the fine-tuned model's own prompt is echo-checked too`() {
-        val model = LOCAL_CLEANUP_MODEL_CATALOG.first { it.localSystemPrompt != null }
+        val model = cleanupFixtures.first { it.localSystemPrompt != null }
         val prompt = LocalCleanupProvider.systemPromptFor(model)
         assertRejected(
             LocalCleanupValidation.Reason.PROMPT_ECHO,

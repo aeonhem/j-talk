@@ -290,7 +290,7 @@ class SpeechSegmenterTest {
         // History must out-span the longest possible segment (15s) plus its closing silence.
         assertTrue(
             SpeechSegmenter.HISTORY_CAPACITY_SAMPLES >=
-                SherpaVadHandle.MAX_SPEECH_DURATION_SECONDS.toInt() * 16_000 +
+                15 * 16_000 +
                 SpeechSegmenter.PRE_ROLL_SAMPLES,
         )
     }
