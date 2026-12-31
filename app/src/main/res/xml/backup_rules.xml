@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Legacy Auto Backup rules, used on API 30 (Ramblr's minSdk) through API 30. API 31+ devices use
+  data_extraction_rules.xml instead (see android:dataExtractionRules in AndroidManifest.xml), but
+  this file is kept as the pre-31 fallback and because some OEM backup agents still consult it.
+
+  Everything in the plain "ramblr" SharedPreferences file is safe and desirable to restore to a
+  new device: Settings (auto-hide delay/toggle, peek sliver size, raw-text retry, history
+  enabled), overlay appearance, personas, provider chain ordering, and per-app persona mappings all
+  live there and have zero device-specific state baked in.
+
+  The Keystore-backed EncryptedSharedPreferences files are deliberately excluded (there are three:
+  ramblr_secure.xml and ramblr_cleanup_credentials.xml are legacy files from stores that have since
+  been deleted as dead code, and ramblr_provider_credentials.xml is the live unified
+  ProviderCredentialStore holding every provider's key today). All three are
+  encrypted with a key generated in, and never leaving, this specific device's Android Keystore
+  (hardware-backed on most devices). If their ciphertext were restored to a new phone, the new
+  device's Keystore has no way to produce the same key, so every read would either come back empty
+  or throw: silently broken cloud credentials at best, a crash on first read at worst. Excluding
+  them means the user re-enters their API key(s) once on a new device, which is the correct/safe
+  behavior anyway.
+
+  This file uses include-only semantics: once any &lt;include&gt; is present, everything NOT explicitly
+  included is already omitted by default, so the three files above are excluded purely by omission;
+  there is no exclude block for them. (An earlier version of this file added explicit exclude
+  entries for them as self-documentation, but Android Lint's FullBackupContent check flags an
+  exclude for a path that was never in any include path as an error, since it's a semantic
+  no-op; that only surfaces on a release lintVital run, which nothing had exercised until the first
+  F-Droid CI build. Removed rather than suppressed, since the doc comment above already captures the
+  rationale.) ramblr_model_catalog_cache.xml (a plain, non-secret network cache) is intentionally
+  omitted from the include list for the same reason: there's nothing sensitive in it, but it's a
+  cache and will simply refetch, so it isn't worth restoring either.
+-->
+<full-backup-content>
+    <include domain="sharedpref" path="ramblr.xml" />
+
+    <!-- User's chosen custom overlay icon (#43/#53): a small PNG in app-private files storage,
+         not device-specific, safe and desirable to carry over to a new device. -->
+    <include domain="file" path="overlay_icon.png" />
+</full-backup-content>

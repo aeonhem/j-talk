@@ -1,0 +1,6 @@
+- Use spoken punctuation and formatting.
+- Use an offline voice command to shorten supported English opening phrases in selected text. Review the result, tap Apply (copy), then paste it manually.
+- Choose dictation presets and follow a guided setup example.
+- Reprocess saved dictation in History and import or export Ramblr vocabulary files.
+- Save and manage confirmed corrections in settings.
+- Resume or remove partial downloads for supported models.

@@ -1,0 +1,431 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Optional start/stop haptic tick on dictation (#385); normal permission, no prompt. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Install-time, no user prompt: needed to register the default-network callback that
+         resets the cleanup waterfall cursor on SSID/VPN changes (#61, ADR-0001). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- Install-time, no user prompt (M6 audit, 2026-08-26): holds a bounded PARTIAL_WAKE_LOCK
+         ("ramblr:transcription") across the recording+transcription window so a screen-off long
+         dictation isn't CPU-throttled mid local decode. Acquired when recording starts, released
+         when the pipeline reaches a terminal state (resetToIdle/onDestroy), with a hard acquire
+         timeout as a leak backstop; see WhisperAccessibilityService.acquireTranscriptionWakeLock. -->
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <!-- #285 record-now/transcribe-later: Android 14+ requires the matching typed permission for
+         AudioRecorderService's `microphone` foreground service. Normal (install-time, no prompt);
+         it adds no new user-visible capability beyond RECORD_AUDIO, which is already declared and
+         already granted by the user before a note can be recorded. -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <!-- #156 advanced tier: NEVER granted at install (signature|privileged|development), so this
+         declaration is inert for every normal user. It exists so a power user can opt in once via
+         `adb shell pm grant com.trevornk.ramblr android.permission.WRITE_SECURE_SETTINGS` (the
+         Tasker pattern), which lets Ramblr manage its own OS accessibility-shortcut bindings
+         (accessibility_button_targets / accessibility_shortcut_target_service) and re-enable its
+         service in-app: raw Secure writes bypass the invisible-toggle "last shortcut off kills
+         the service" sync that #156 is about. Feature-detected at every use
+         (InvocationSecureSettings.canWrite); everything falls back to system-Settings deep links
+         without it. tools:ignore because lint flags any non-app-grantable permission, which is
+         exactly the point here. -->
+    <uses-permission
+        android:name="android.permission.WRITE_SECURE_SETTINGS"
+        tools:ignore="ProtectedPermissions" />
+
+    <!-- Package visibility for the optional bubble shortcut's app picker (BubbleShortcut): only
+         launcher activities and assistant entry points are visible; no QUERY_ALL_PACKAGES. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.ASSIST" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VOICE_COMMAND" />
+        </intent>
+    </queries>
+
+    <application
+        android:allowBackup="true"
+        android:fullBackupContent="@xml/backup_rules"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:label="@string/app_name"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher"
+        android:supportsRtl="true"
+        android:theme="@style/Theme.PhoneWhisper">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true"
+            android:launchMode="singleTop"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Per-category Settings screens (#93 restructure): internal only, launched from
+             MainActivity's category rows and never from outside the app.
+
+             configChanges (#80 follow-up): a Pixel Fold's fold/unfold is a screenLayout +
+             smallestScreenSize configuration change, same category as a rotation. Without this,
+             Android's default behavior is to fully destroy and recreate the Activity: any
+             transient in-memory UI state that isn't itself persisted (most visibly, an open
+             AlertDialog like CloudProviderActivity's Add/Edit provider dialog) is lost, even
+             though persisted SharedPreferences-backed settings correctly survive because they
+             never lived in the destroyed Activity instance to begin with. Declaring these
+             config changes here means Android reconfigures the existing Activity instance in
+             place instead, so open dialogs (and anything else transient) survive a fold/unfold
+             just like they'd survive backgrounding the app. -->
+        <activity android:name=".SetupActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+        <!-- Guided previews are discarded on recreation. The restore point lives in a ViewModel. -->
+        <activity android:name=".DictationPresetsActivity" android:exported="false" />
+        <activity android:name=".AdvancedSettingsActivity" android:exported="false" />
+        <activity android:name=".TranscriptionActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+        <activity android:name=".CleanupActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+        <activity android:name=".StyleManagerActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+        <activity android:name=".LivePreviewActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+        <activity android:name=".CloudProviderActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+        <!-- Invocation-method chooser (#156): same internal-only + fold/unfold handling as the
+             other per-category Settings screens above. -->
+        <activity android:name=".InvocationActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+        <!-- Former Advanced sub-screens, now reached from the main list: same configChanges as the
+             other per-category Settings screens above, for the same Pixel Fold fold/unfold reasoning. -->
+        <activity android:name=".OverlayAppearanceActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+        <activity android:name=".BehaviorActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+        <activity android:name=".VocabularyTransferActivity" android:exported="false"
+            android:label="@string/vocab_transfer_title" />
+        <activity android:name=".DataLogsActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+        <!-- Snippets manager (#248): same internal-only + fold/unfold handling as every other
+             per-category Settings screen above. -->
+        <activity android:name=".SnippetManagerActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+        <!-- #256: per-app exclusion list picker, same internal-only + fold/unfold handling as
+             every other Settings sub-screen above. -->
+        <activity android:name=".ExclusionListActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+
+        <!-- "Type to fix" selection-menu entry point (#157 Option B): the user selects text in
+             any app, taps Ramblr in the Copy/Paste popup, picks a style, and the cleaned text is
+             returned to the host for replacement (or copied to the clipboard when the host says
+             the field is read-only).
+
+             Necessarily exported="true" — the platform's text-selection menu is what starts it,
+             and it is only reachable through that explicit user gesture with the selection the
+             user made. It is the first newly-exported Activity since MainActivity; every other
+             Activity here stays exported="false".
+
+             Deliberately NOT accessibility-backed: this Activity never touches
+             WhisperAccessibilityService, which is the whole point of choosing this option in #157
+             (the service's onAccessibilityEvent stays empty by default, so PRIVACY.md's claims stay true;
+             it only handles window/focus events if the user opts into a non-Always "Show the icon"
+             mode, which this Activity never touches).
+
+             android:label is what the selection menu shows, so it is the app name rather than a
+             verb; excludeFromRecents/noHistory keep a one-shot dialog out of the recents list.
+             configChanges mirrors the Settings Activities' Pixel Fold handling so an in-flight
+             cleanup dialog survives a fold/unfold instead of being destroyed mid-call. -->
+        <activity
+            android:name=".ProcessTextActivity"
+            android:exported="true"
+            android:label="@string/app_name"
+            android:theme="@style/Theme.PhoneWhisper.Transparent"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode">
+            <intent-filter>
+                <action android:name="android.intent.action.PROCESS_TEXT" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+            <!-- Package-visibility decoys (Android 11+ declared package visibility,
+                 https://developer.android.com/training/package-visibility).
+
+                 Hosts building the text-selection toolbar call
+                 queryIntentActivities(ACTION_PROCESS_TEXT, "text/plain") from their own
+                 process, so the *host's* <queries> rules decide whether Ramblr's handler is
+                 returned at all. Gmail, Google Messages and Keep do NOT declare a
+                 PROCESS_TEXT <queries> entry — they only become able to see a handler app
+                 when one of their generic <queries> intents (ACTION_VIEW variants) matches
+                 some exported intent-filter in that app. ChatGPT/Kiwix appear in those
+                 toolbars because their deep-link/file VIEW filters happen to match; Ramblr
+                 (and Claude) had no matching filter, so the entry was silently filtered out
+                 (device-verified on a Pixel 10 Pro Fold, Android 16).
+
+                 The two filters below exist solely to match those generic VIEW queries.
+                 They deliberately omit android.intent.category.DEFAULT, so implicit
+                 intents can never resolve to this activity — Ramblr does not appear in any
+                 link-open chooser (adb-verified) and the activity remains reachable only
+                 explicitly. Hosts whose <queries> contain no VIEW intent at all (e.g.
+                 SchildiChat) still cannot see any third-party handler; that is
+                 host-app-side and unfixable from here. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+            </intent-filter>
+        </activity>
+
+        <!-- #156 dual-component design: the same service class ships as TWO components because
+             flagRequestAccessibilityButton is static-XML-only (targetSdk > 29) yet decides the
+             OS-side classification (TOGGLE vs INVISIBLE_TOGGLE) — so each "world" needs its own
+             component, and exactly one is PM-enabled at a time (InvocationServiceMode).
+
+             Component 1 (DEFAULT, enabled): WhisperAccessibilityService = "Floating icon" mode.
+             Its config XML declares NO button flag -> ordinary TOGGLE service: independent
+             Settings switch, floating ring only, no system button/gesture, no invisible-toggle
+             trap. The name is deliberately unchanged from every prior release so existing
+             installs' enabled_accessibility_services entries keep pointing at it — an update
+             restores pre-#211 ring-only behavior with zero migration. -->
+        <service
+            android:name=".WhisperAccessibilityService"
+            android:exported="false"
+            android:label="@string/accessibility_service_label_floating"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Component 2 (OPT-IN, android:enabled="false"): SystemControlsAccessibilityService =
+             "System controls" mode. A trivial subclass (same behavior, same process-local
+             statics) whose config XML DOES declare flagRequestAccessibilityButton, enabling the
+             nav-bar/floating a11y button, the a11y gesture, and volume-keys-hold invocation —
+             at the cost of the INVISIBLE_TOGGLE coupling (#156), which the guard-rail banner
+             covers. Disabled by default so fresh installs and updates show exactly ONE "Ramblr"
+             entry in system Settings; the Other ways to start screen's mode switch flips the two
+             components via PackageManager.setComponentEnabledSetting (InvocationServiceMode).
+             android:label MUST differ from the floating component's (#258): system Settings only
+             ever lists one of the two, but automation apps (MacroDroid/Tasker) address services
+             by COMPONENT and present a picker of labels. Two entries both reading "Ramblr" are
+             indistinguishable, and a macro that captured the inactive one silently no-ops on
+             disable and strips Ramblr from enabled_accessibility_services on enable (AMS drops
+             any entry naming a PM-disabled component). -->
+        <service
+            android:name=".SystemControlsAccessibilityService"
+            android:enabled="false"
+            android:exported="false"
+            android:label="@string/accessibility_service_label_system"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config_system" />
+        </service>
+
+        <!-- Quick Settings tile (#127): alternative dictation trigger for users who hide the
+             floating ring entirely. BIND_QUICK_SETTINGS_TILE + the QS_TILE intent-filter action
+             are required by the platform for any TileService to be discoverable from the Quick
+             Settings editor; icon/label are set programmatically in RamblrQsTileService so they
+             stay in sync with recording state, but android:icon/android:label are also declared
+             here since the system reads them once, before the service's first onStartListening,
+             to populate the "add tile" editor row. -->
+        <service
+            android:name=".RamblrQsTileService"
+            android:exported="true"
+            android:icon="@drawable/ic_mic"
+            android:label="@string/tile_label"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+
+        <!-- Voice-only keyboard (#143 Phase 3). Exported is required for the system IME manager
+             to bind it; BIND_INPUT_METHOD is a signature permission, so arbitrary apps cannot.
+             It is user-enabled/selected only through Android's supported input-method UI. -->
+        <service
+            android:name=".RamblrImeService"
+            android:exported="true"
+            android:label="@string/ime_name"
+            android:permission="android.permission.BIND_INPUT_METHOD">
+            <intent-filter>
+                <action android:name="android.view.InputMethod" />
+            </intent-filter>
+            <meta-data
+                android:name="android.view.im"
+                android:resource="@xml/method" />
+        </service>
+
+        <!-- ModelDownloadWorker promotes itself to a foreground service while a model download is
+             in progress, so it needs a declared type (required on API 34+, #56). Overrides
+             WorkManager's own manifest entry for this service. -->
+        <service
+            android:name="androidx.work.impl.foreground.SystemForegroundService"
+            android:foregroundServiceType="dataSync"
+            tools:node="merge" />
+
+        <!-- #284: short-lived foreground service that holds the process at foreground priority
+             while a dictation is still being transcribed/cleaned AFTER the user has left the
+             field, so switching apps mid-transcription doesn't get the work reclaimed. Started
+             lazily by DictationRuntime.holdForLeavingHost() from the IME's onFinishInput /
+             onWindowHidden (an allowed background start: Ramblr is still the current input
+             method), never on the stay-in-field path; stopped the moment the pipeline is
+             terminal, and self-limited by a hard cap and onTimeout. The accessibility host does
+             not use it.
+             dataSync reuses the type + FOREGROUND_SERVICE_DATA_SYNC permission already declared
+             for model downloads; `microphone` is deliberately NOT used (capture has ended, and it
+             would be subject to the while-in-use background-start restriction).
+             Not exported: only this app starts it. See docs/adr/0002-background-transcription.md. -->
+        <service
+            android:name=".BackgroundTranscriptionService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- #285 audio files / record-later. The Audio files screen is internal-only like every
+             other Settings sub-screen (same fold/unfold configChanges handling). -->
+        <activity android:name=".AudioFilesActivity" android:exported="false"
+            android:configChanges="screenLayout|smallestScreenSize|screenSize|orientation|keyboardHidden|uiMode" />
+
+        <!-- #285 share target for audio. Necessarily exported (the share sheet launches it); it
+             accepts only content:// URIs, never this app's own providers, and does no work itself
+             beyond queuing. Invisible: transparent theme, no history, out of Recents, finishes in
+             onCreate. No storage permission is needed: the sharer's URI grant is the access. -->
+        <activity
+            android:name=".AudioShareActivity"
+            android:exported="true"
+            android:label="@string/audio_share_label"
+            android:theme="@style/Theme.PhoneWhisper.Transparent"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:taskAffinity="">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="audio/*" />
+            </intent-filter>
+        </activity>
+
+        <!-- #285: works through queued audio jobs (decode, chunk, transcribe, clean up, History)
+             and posts a notification as each finishes. dataSync, like the model download and the
+             #284 dictation hold: it reuses the type + FOREGROUND_SERVICE_DATA_SYNC already
+             declared, adding no permission. Started only from a visible Activity (the share
+             target or the Audio files screen), so the background-start restriction never applies.
+             Not exported. See AudioTranscriptionService's kdoc for why not mediaProcessing. -->
+        <service
+            android:name=".AudioTranscriptionService"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <!-- #285: records a note for later transcription. `microphone` type + the typed permission
+             above (Android 14+). Started only from the visible Audio files screen, after the
+             user granted RECORD_AUDIO and tapped Record. Not exported. -->
+        <service
+            android:name=".AudioRecorderService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
+
+        <!-- #285: the Copy / Cancel buttons on the audio notifications. Only this app's own
+             PendingIntents reach it. -->
+        <receiver android:name=".AudioJobActionReceiver" android:exported="false" />
+
+        <!-- No-UI trampoline reached only via the "icon hidden" notification's own explicit
+             PendingIntent (Feature B, IconVisibilityNotifications); never invoked from outside
+             this app. Must be an Activity (not a BroadcastReceiver) so tapping the notification
+             gets the normal, immediate shade-collapse animation instead of a lingering one. The
+             translucent/no-history theme keeps it fully invisible and out of Recents. -->
+        <activity
+            android:name=".RestoreIconActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
+
+        <!-- #254: no-UI trampoline for the "Ramblr was turned off" notification's tap target.
+             Same rationale as RestoreIconActivity above (Activity, not receiver, so the shade
+             collapses normally) plus one of its own: the base tier's recovery path is starting
+             the system Accessibility settings Activity, which a background broadcast cannot
+             reliably do. -->
+        <activity
+            android:name=".ServiceRecoveryActivity"
+            android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar"
+            android:excludeFromRecents="true"
+            android:noHistory="true" />
+
+        <!-- #254: records a swipe-dismissal of the recovery notification so ServiceRecoveryWorker
+             stops re-posting it every tick for the same unchanged condition. Not exported: only
+             the system notification manager delivers this notification's delete intent. -->
+        <receiver
+            android:name=".ServiceRecoveryDismissReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.trevornk.ramblr.action.RECOVERY_NOTIFICATION_DISMISSED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Exposes app-private files/benchmark_log.jsonl as a content:// URI to whatever app
+             Trevor shares it via (Gmail, Discord, Drive, ...) from the "Share
+             benchmark log" row on the Diagnostics screen (#100), without granting broader access to app-private
+             storage. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/benchmark_log_file_paths" />
+        </provider>
+
+        <!-- #257: automation off-hook. Exported so MacroDroid/Tasker/a shell can turn the
+             accessibility service off on a trigger (entering a banking app, a time of day)
+             without fighting the OS: an external write to enabled_accessibility_services is
+             component-addressed and racy, while this routes to disableSelf() on the live
+             service. Gated behind AutomationOffHookToggle, DEFAULT OFF, because exported means
+             any app on the device can silence dictation with no user interaction, so it stays
+             the user's explicit opt-in. Deliberately no enable counterpart (see
+             AutomationOffHookToggle's KDoc: re-enabling needs WRITE_SECURE_SETTINGS and is a
+             far worse capability to hand to arbitrary callers).
+
+             #254: TURN_OFF's read-only sibling action, DIAGNOSTIC, is on this SAME
+             receiver/intent-filter rather than a new exported component; it shares the identical
+             exported=true surface and the identical AutomationOffHookToggle gate (see
+             AutomationOffReceiver.handleDiagnostic's kdoc), so no new unrestricted exported
+             receiver is introduced. The action set on an already-exported, already-gated
+             receiver just grew by one read-only entry. It reports service/component status so an
+             automation macro can verify its own re-enable actually persisted, which is the
+             write-then-verify pattern in automationReEnableVerifyGuidance. -->
+        <receiver
+            android:name=".AutomationOffReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.trevornk.ramblr.action.TURN_OFF" />
+                <action android:name="com.trevornk.ramblr.action.DIAGNOSTIC" />
+            </intent-filter>
+        </receiver>
+
+    </application>
+</manifest>

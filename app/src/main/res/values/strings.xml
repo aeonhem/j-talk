@@ -1,0 +1,243 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Ramblr</string>
+    <!-- #258: the two accessibility-service components MUST NOT share a label. Only one is ever
+         PM-enabled, so system Settings shows one entry either way, but automation apps
+         (MacroDroid/Tasker) address services by COMPONENT and let the user pick from a list of
+         labels. With both labelled plain "Ramblr" the user cannot tell which component they
+         captured, and a macro holding the inactive one silently no-ops on disable and, on
+         enable, writes a PM-disabled component that AMS strips (taking Ramblr out of
+         enabled_accessibility_services entirely). Distinct labels make the two visibly
+         different at pick time. Keep the mode names identical to the Other ways to start screen's cards
+         so a user can map picker entry to mode without guessing. -->
+    <string name="accessibility_service_label_floating">Ramblr (Floating icon)</string>
+    <string name="accessibility_service_label_system">Ramblr (System controls)</string>
+    <string name="accessibility_description">Dictation: records audio, transcribes, and inserts text into focused fields. Note: Android may also show its own system Accessibility Button shortcut for Ramblr in Settings > Accessibility -- that\'s a separate OS-level shortcut, not Ramblr\'s own floating mic button.</string>
+    <!-- Floating overlay mic button contentDescription (accessibility pass): announced by
+         TalkBack per RecordingStateMachine.State, see applyButtonAppearance in
+         WhisperAccessibilityService.kt. -->
+    <string name="overlay_button_idle_description">Ramblr dictation button. Double-tap to start recording.</string>
+    <string name="overlay_button_recording_description">Ramblr dictation button. Recording. Double-tap to stop and transcribe.</string>
+    <string name="overlay_button_transcribing_description">Ramblr dictation button. Transcribing. Double-tap and hold to cancel.</string>
+    <string name="overlay_button_failed_saved_description">Ramblr dictation failed: %1$s. Recording saved to Audio files.</string>
+    <string name="overlay_button_failed_unsaved_description">Ramblr dictation failed: %1$s. Recording not saved.</string>
+    <string name="overlay_button_cleaning_description">Ramblr dictation button. Cleaning up. Double-tap and hold to cancel.</string>
+
+    <!-- Quick Settings tile (#127): an alternative dictation trigger for users who hide the
+         floating ring entirely. -->
+    <string name="tile_label">Ramblr</string>
+    <string name="tile_subtitle_recording">Recording…</string>
+    <string name="tile_subtitle_paused">Paused</string>
+    <string name="overlay_button_paused_description">Ramblr dictation button. Recording paused, microphone off. Double-tap to resume.</string>
+    <string name="recording_paused_announcement">Recording paused</string>
+    <string name="recording_resumed_announcement">Recording resumed</string>
+    <string name="recording_resume_failed">Couldn\'t resume — mic busy? Your recording is kept; long-press to stop and transcribe.</string>
+    <string name="tile_subtitle_service_disabled">Tap to enable accessibility service</string>
+    <string name="tile_subtitle_service_turned_off">Turned off — tap to turn back on</string>
+    <string name="ime_name">Ramblr Voice</string>
+    <string name="ime_status_idle">Ready to dictate</string>
+    <string name="ime_status_recording">Recording… tap mic to stop</string>
+    <string name="ime_status_transcribing">Transcribing…</string>
+    <string name="ime_status_cleaning">Cleaning up…</string>
+    <string name="ime_status_error">Couldn’t complete dictation</string>
+    <string name="ime_status_secure_field">Voice input unavailable in secure fields</string>
+    <string name="ime_partial_hint">Your partial transcript appears here</string>
+    <string name="ime_mic_start">Start Ramblr dictation</string>
+    <string name="ime_mic_stop">Stop recording and transcribe</string>
+    <string name="ime_switch_keyboard">Switch keyboard</string>
+    <string name="ime_open_settings">Open Ramblr settings</string>
+    <!-- #312: cleanup-style picker + quick edit keys on the voice keyboard -->
+    <string name="ime_style_chip_off">Cleanup off</string>
+    <string name="ime_style_chip_desc">Cleanup style: %1$s. Tap to change</string>
+    <string name="ime_style_chip_off_desc">Cleanup is off. Tap to choose a style</string>
+    <string name="ime_style_chip_busy_desc">Cleanup style: %1$s. Can be changed when dictation finishes</string>
+    <string name="ime_style_picker_title">Cleanup style</string>
+    <string name="ime_style_picker_close">Close style picker</string>
+    <string name="ime_style_cleanup_on">Cleanup: On</string>
+    <string name="ime_style_cleanup_off">Cleanup: Off</string>
+    <string name="ime_style_cleanup_on_hint">Tap to turn cleanup off</string>
+    <string name="ime_style_cleanup_off_hint">Tap to turn cleanup on</string>
+    <string name="ime_style_selected_desc">%1$s, selected</string>
+    <string name="ime_style_changed">Style: %1$s</string>
+    <string name="ime_style_changed_needs_settings">Style: %1$s (enable cleanup in Settings)</string>
+    <string name="ime_cleanup_now_on">Cleanup on</string>
+    <string name="ime_cleanup_now_off">Cleanup off</string>
+    <string name="ime_cleanup_needs_settings">Enable cleanup once in Ramblr settings first</string>
+    <!-- Keyboard translation (from #318): lives in the style picker, applies to the next dictation -->
+    <string name="ime_style_chip_translate">→ %1$s · %2$s</string>
+    <string name="ime_style_chip_translate_desc">Translating to %1$s. Cleanup style: %2$s. Tap to change</string>
+    <string name="ime_style_chip_translate_off_desc">Translating to %1$s. Cleanup is off. Tap to change</string>
+    <string name="ime_style_chip_translate_busy_desc">Translating to %1$s. Cleanup style: %2$s. Can be changed when dictation finishes</string>
+    <string name="ime_translate_label">Translate to</string>
+    <string name="ime_translate_original">Original</string>
+    <string name="ime_translate_original_desc">Original language, no translation</string>
+    <string name="ime_translate_languages_chip">Languages…</string>
+    <string name="ime_translate_languages_desc">Choose which languages appear here, in Ramblr settings</string>
+    <string name="ime_translate_selected_desc">Translate to %1$s, selected</string>
+    <string name="ime_translate_choice_desc">Translate to %1$s</string>
+    <string name="ime_translate_changed">Translating to %1$s</string>
+    <string name="ime_translate_changed_off">Translation off</string>
+    <string name="ime_translate_cloud_notice">Translation needs a cloud AI provider with a key. Until one is set up, dictation is inserted untranslated.</string>
+    <string name="ime_translate_unavailable_consent">Not translated: allow sending text to the cloud first (open the style picker and choose the language again)</string>
+    <string name="ime_translate_unavailable_cloud">Not translated: translation needs a cloud AI provider with a key (Ramblr settings, Cleanup)</string>
+    <string name="cleanup_skipped_consent_notice">Cloud cleanup skipped — allow it in Settings → AI cleanup</string>
+    <!-- Floating icon (ring) wording: the ring has no panel, so these point at where to fix it -->
+    <string name="ring_translate_unavailable_consent">Not translated: allow sending text to the cloud first. Pick the language once on the Ramblr keyboard, or turn on AI cleanup in Settings</string>
+    <string name="ring_translate_unavailable_cloud">Not translated: translation needs a cloud AI provider with a key (Settings > AI cleanup)</string>
+    <string name="ring_menu_open_app_title">Open %1$s</string>
+    <string name="ring_menu_style_title">Style: %1$s</string>
+    <string name="ring_menu_style_subtitle_collapsed">Tap to choose a style</string>
+    <string name="ring_menu_style_subtitle_expanded">Tap to close the list</string>
+    <string name="ring_menu_state_expanded">Expanded</string>
+    <string name="ring_menu_state_collapsed">Collapsed</string>
+    <string name="ring_menu_open_app_subtitle">Your bubble shortcut</string>
+    <string name="bubble_shortcut_title">Bubble shortcut: open an app</string>
+    <string name="bubble_shortcut_summary_set">%1$s. Adds an Open row to the icon\'s long-press menu</string>
+    <string name="bubble_shortcut_summary_unset">Not set. Pick an app to add an Open row to the icon\'s long-press menu. Nothing is sent to it</string>
+    <string name="bubble_shortcut_dialog_title">Open which app?</string>
+    <string name="bubble_shortcut_none">None (off)</string>
+    <string name="ring_translate_menu_title">Translate to</string>
+    <string name="ring_translate_menu_subtitle">Applies to the next dictation, same as on the keyboard</string>
+    <string name="recording_menu_header">Recording… still listening</string>
+    <string name="recording_menu_header_subtitle">Nothing changes until you choose</string>
+    <string name="recording_menu_continue">Continue recording</string>
+    <string name="recording_menu_continue_subtitle">Close this menu and keep going</string>
+    <string name="recording_menu_pause">Pause recording</string>
+    <string name="recording_menu_pause_subtitle">Turns the mic off until you tap the icon</string>
+    <string name="recording_menu_resume">Resume recording</string>
+    <string name="recording_menu_resume_subtitle">Adds to the same recording</string>
+    <string name="recording_menu_paused_header">Paused — mic off</string>
+    <string name="recording_menu_stop">Stop and transcribe</string>
+    <string name="recording_menu_stop_paused_subtitle">Transcribes what you recorded</string>
+    <string name="recording_menu_stop_subtitle">Same as tapping the icon</string>
+    <string name="recording_menu_discard">Discard recording</string>
+    <string name="recording_menu_discard_subtitle">Nothing is inserted or saved</string>
+    <string name="ring_translate_menu_busy">Translate to — available when dictation finishes</string>
+    <string name="ring_translate_menu_none">Choose the languages under Settings > AI cleanup > Translation languages</string>
+    <string name="ring_translate_badge_desc">Translating to %1$s</string>
+    <string name="ime_translate_failed">Translation failed — inserted untranslated text</string>
+    <string name="ime_translate_consent_title">Send text to %1$s?</string>
+    <string name="ime_translate_consent_body">Your speech is recognized on this phone. Translation may send the recognized text to %1$s. Ramblr asks only once.</string>
+    <string name="process_text_translate_consent_body">Translating may send the selected text to %1$s. Ramblr asks only once.</string>
+    <string name="ime_translate_consent_allow">Allow</string>
+    <string name="ime_translate_consent_decline">Not now</string>
+    <!-- Voice keyboard / translation settings (from #318) -->
+    <string name="keyboard_theme_title">Keyboard theme</string>
+    <string name="keyboard_theme_system">Match system</string>
+    <string name="keyboard_theme_light">Light</string>
+    <string name="keyboard_theme_dark">Dark</string>
+    <string name="keyboard_translation_languages_title">Translation languages</string>
+    <string name="keyboard_translation_languages_none">None yet. Choose the languages offered under Translate to</string>
+    <string name="translation_section_title">Translation</string>
+    <string name="translation_languages_details">Offered under Translate to on the Ramblr keyboard and in the floating icon\'s menu. Translating needs a cloud AI provider with a key; without one, dictation is inserted untranslated.</string>
+    <string name="keyboard_translation_languages_dialog">Translate into</string>
+    <string name="keyboard_translation_languages_save">Save</string>
+    <string name="keyboard_cancel">Cancel</string>
+    <string name="ime_key_backspace">Backspace</string>
+    <string name="ime_key_space">Space</string>
+    <string name="ime_key_enter_newline">New line</string>
+    <string name="ime_key_enter_generic">Enter</string>
+    <string name="ime_key_enter_go">Go</string>
+    <string name="ime_key_enter_search">Search</string>
+    <string name="ime_key_enter_send">Send</string>
+    <string name="ime_key_enter_done">Done</string>
+    <string name="ime_key_enter_next">Next field</string>
+    <string name="ime_key_enter_previous">Previous field</string>
+
+    <!-- #285: audio-file transcription and record-now/transcribe-later. -->
+    <string name="audio_share_label">Transcribe with Ramblr</string>
+    <string name="audio_files_title">Audio files</string>
+    <string name="audio_files_row_title">Audio files</string>
+    <string name="audio_files_row_idle">Transcribe a recording, or record now and transcribe later</string>
+    <string name="audio_files_row_status">%1$d in progress · %2$d saved</string>
+    <string name="audio_files_intro">Transcribe an audio file from your phone or another app (use Share → Ramblr). It runs in the background and notifies you when the text is ready; the result is saved to History. Your Recognition, AI cleanup and Dictation language settings apply.</string>
+    <string name="audio_files_pick">Transcribe an audio file</string>
+    <string name="audio_files_pick_sub">Choose m4a, mp3, ogg, wav, flac and more</string>
+    <string name="audio_files_record">Record a note</string>
+    <string name="audio_files_record_sub">Saves audio on this device so you can transcribe it later</string>
+    <string name="audio_files_recording_now">Recording… tap to stop and save</string>
+    <string name="audio_files_section_jobs">Recent</string>
+    <string name="audio_files_empty">Nothing yet</string>
+    <string name="audio_files_picker_none">No audio picker available on this device</string>
+    <string name="dictation_silenced_by_other_app">Microphone taken by another app or blocked — dictation stopped.</string>
+    <string name="dictation_stopped_text_cleared">Dictation stopped — text was sent or cleared</string>
+    <string name="audio_files_added">Added to the transcription queue</string>
+    <string name="audio_files_mic_denied">Microphone permission is needed to record</string>
+    <string name="audio_files_record_failed">Couldn\'t start recording</string>
+    <string name="audio_files_saved">Recording saved</string>
+    <string name="audio_files_copied">Copied to clipboard</string>
+    <string name="audio_files_not_found">That text is no longer in History</string>
+    <string name="audio_files_history_off_notice">History is off, so the text was copied to your clipboard</string>
+    <string name="audio_files_recorded_name">Recorded note %1$s</string>
+    <string name="audio_files_dictation_name">Failed dictation %1$s</string>
+    <string name="audio_files_shared_name">Shared audio</string>
+    <string name="audio_files_share_none">Ramblr couldn\'t find any audio in what was shared</string>
+    <string name="audio_files_share_too_many">Only the first %1$d files were added</string>
+
+    <string name="audio_status_saved">Saved · tap to transcribe</string>
+    <string name="audio_status_queued">Waiting…</string>
+    <string name="audio_status_importing">Copying the file…</string>
+    <string name="audio_status_decoding">Reading audio… %1$d%%</string>
+    <string name="audio_status_transcribing">Transcribing part %1$d of %2$d</string>
+    <string name="audio_status_cleaning">Cleaning up…</string>
+    <string name="audio_status_done">Done · in History</string>
+    <string name="audio_status_done_cleanup_failed">Done · cleanup failed, raw text in History</string>
+    <string name="audio_status_done_cleanup_partial">Done · partly cleaned (%1$d of %2$d sections), in History</string>
+    <string name="audio_status_done_cleanup_consent">Done · cloud cleanup skipped (allow in Settings → AI cleanup)</string>
+    <string name="audio_status_done_copied">Done · copied to clipboard (History is off)</string>
+    <string name="audio_status_failed">Failed · %1$s</string>
+    <string name="audio_status_cancelled">Cancelled</string>
+
+    <string name="audio_failure_unreadable">couldn\'t read this audio file</string>
+    <string name="audio_failure_no_speech">no speech detected</string>
+    <string name="audio_failure_no_provider">no transcription provider is set up</string>
+    <string name="audio_failure_local_unavailable">the on-device model isn\'t ready</string>
+    <string name="audio_failure_transcription_failed">transcription failed</string>
+    <string name="audio_failure_storage">not enough storage space</string>
+    <string name="audio_failure_too_large">file is larger than 2 GB</string>
+    <string name="audio_failure_interrupted">interrupted</string>
+    <string name="audio_failure_timed_out">ran out of background time</string>
+
+    <string name="audio_action_transcribe">Transcribe</string>
+    <string name="audio_action_retry">Try again</string>
+    <string name="audio_action_cancel">Cancel</string>
+    <string name="audio_action_copy">Copy</string>
+    <string name="audio_action_open_history">Open History</string>
+    <string name="audio_action_delete">Delete</string>
+    <string name="audio_action_stop">Stop</string>
+    <string name="audio_action_close">Close</string>
+    <string name="audio_delete_title">Delete this item?</string>
+    <string name="audio_delete_message">Removes it from this list and deletes any saved audio. Text already in History stays there.</string>
+
+    <string name="audio_channel_progress">Audio transcription in progress</string>
+    <string name="audio_channel_result">Audio transcription results</string>
+    <string name="audio_channel_recording">Audio recording</string>
+    <string name="audio_notif_working_title">Transcribing audio</string>
+    <string name="audio_notif_working_text_one">Ramblr is working on your audio file.</string>
+    <string name="audio_notif_working_text_many">Ramblr is working on your audio files (%1$d waiting).</string>
+    <string name="audio_notif_working_progress">Part %1$d of %2$d</string>
+    <string name="audio_notif_done_title">Transcription ready</string>
+    <string name="audio_notif_done_text">Your audio was transcribed. Tap to open it in History.</string>
+    <string name="audio_notif_done_text_copied">Your audio was transcribed and the text was copied to your clipboard.</string>
+    <string name="audio_notif_done_text_cleanup_failed">Your audio was transcribed, but cleanup failed, so this is the raw text.</string>
+    <string name="audio_notif_done_text_cleanup_partial">Your audio was transcribed. Cleanup worked on %1$d of %2$d sections; the rest is raw text.</string>
+    <string name="audio_notif_done_text_cleanup_consent">Your audio was transcribed. Cloud cleanup was skipped — allow it in Settings → AI cleanup.</string>
+    <string name="audio_notif_failed_title">Audio transcription failed</string>
+    <string name="audio_notif_failed_text">%1$s. Tap to see it in Ramblr.</string>
+    <string name="audio_notif_saved_title">Transcription failed, recording saved</string>
+    <string name="audio_notif_saved_text">%1$s. Your recording is in Audio files; tap Try again when you\'re ready.</string>
+    <string name="audio_notif_recording_title">Recording a note</string>
+    <string name="audio_notif_recording_text">Ramblr is recording. Tap Stop to save it for later.</string>
+
+    <!-- Floating icon > "Show the icon" (ring visibility mode). -->
+    <string name="ring_visibility_title">Show the icon</string>
+    <string name="ring_visibility_always">Always</string>
+    <string name="ring_visibility_keyboard">Only while the keyboard is open</string>
+    <string name="ring_visibility_text_field">While a text field is selected</string>
+    <string name="ring_visibility_text_field_summary">While a text field is selected, even after you close the keyboard</string>
+    <string name="ring_visibility_summary">%1$s. Never hides while you\'re recording</string>
+    <string name="dictation_guided_title">Simple guided presets</string>
+    <string name="dictation_guided_subtitle">Review or change your dictation preset</string>
+    <string name="dictation_advanced_title">Advanced</string>
+    <string name="dictation_advanced_subtitle">Manual controls for dictation, providers, and tuning</string>
+</resources>
