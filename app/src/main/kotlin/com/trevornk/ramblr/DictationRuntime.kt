@@ -5,7 +5,6 @@ import android.os.Handler
 import android.os.Looper
 import android.util.Log
 import android.widget.Toast
-import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import java.io.File
 import kotlin.concurrent.thread
@@ -179,6 +178,7 @@ internal class TranscriberHooks(
     val releaseLocal: (LocalTranscriber) -> Unit = { it.release() },
     /** Unsegmented batch decode (#310: lets a test prove a lazily loaded recognizer is the one
      *  that actually transcribes; the real [LocalTranscriber] needs a native model). */
+    val decodeFile: (LocalTranscriber, File) -> String = { t, file -> t.transcribeFile(file) },
     val decodeLocal: (LocalTranscriber, FloatArray, Int) -> String = { t, samples, rate -> t.transcribe(samples, rate) },
     val createStreaming: (Context, Model) -> StreamingTranscriber? = { ctx, model -> StreamingTranscriber.create(ctx, model) },
     val releaseStreaming: (StreamingTranscriber) -> Unit = { it.release() },
@@ -187,9 +187,9 @@ internal class TranscriberHooks(
     val endStreamingSession: (StreamingTranscriber) -> Unit = { it.endSession() },
     val runOffMain: (() -> Unit) -> Unit = { work -> thread { work() } },
     val isParakeetLocal: (LocalTranscriber) -> Boolean = { it.isParakeetModel },
-    val createVad: (File) -> ClosableVadHandle? = { SherpaVadHandle.create(it) },
-    val createSilenceAutoStop: (File, Long, () -> Unit) -> SilenceAutoStopHandle? = { modelFile, thresholdMs, onExceeded ->
-        SilenceAutoStopSession(modelFile, thresholdMs, onExceeded)
+    val createVad: (File) -> ClosableVadHandle? = { null },
+    val createSilenceAutoStop: (Context, Long, () -> Unit) -> SilenceAutoStopHandle? = { _, thresholdMs, onExceeded ->
+        SilenceAutoStopSession(thresholdMs, onExceeded)
     },
 )
 
@@ -282,7 +282,7 @@ class DictationRuntime internal constructor(
     companion object {
         private const val TAG = "PhoneWhisper"
         private const val SAMPLE_RATE = 16000
-        const val BUSY_MESSAGE = "Ramblr is already dictating from another input surface"
+        const val BUSY_MESSAGE = "J-Talk is already dictating from another input surface"
         private const val NO_SPEECH_MESSAGE = "No speech detected"
 
         /** Backstop: two 180s callTimeouts (transcription + cleanup) plus 40s margin.
@@ -663,7 +663,6 @@ class DictationRuntime internal constructor(
      */
     fun onTrimMemory(level: Int) {
         if (level >= android.content.ComponentCallbacks2.TRIM_MEMORY_RUNNING_LOW) {
-            LocalCleanupModelHolder.releaseAsync()
             // #280: UI_HIDDEN is not memory pressure -- Android sends it every time this
             // process's activities leave the screen (e.g. closing Ramblr's settings), and on
             // API 34+ it is one of only two levels still delivered at all. Dropping the batch/
@@ -793,7 +792,7 @@ class DictationRuntime internal constructor(
         try {
             if (context.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                toast("Grant audio permission in Ramblr app"); return
+                toast("Grant audio permission in J-Talk app"); return
             }
 
         // Host-owned pre-recording teardown: resolve a still-pending preview (#40), end the
@@ -806,7 +805,6 @@ class DictationRuntime internal constructor(
             listener.onRecordingStartRequested()
             val (styleKey, rawPrompt) = selectedCleanupStyle()
             val styleIntent = PostProcessor.styleIntent(styleKey, rawPrompt)
-            warmUpLocalCleanupModelIfNeeded(styleIntent)
             warmUpTranscribersIfTrimmed()
             warmUpCloudConnectionsIfNeeded(styleIntent)
             val liveFactory = cloudLiveFactory()
@@ -816,16 +814,12 @@ class DictationRuntime internal constructor(
             val pauseSupportedForRun = liveAttempt == null && !streamingActive
             if (streamingActive) streamingTranscriberSlot.use { transcriberHooks.beginStreamingSession(it) }
 
-        // Silence-based auto-stop (#108, mode 1): additive and opt-in -- a session (and the
-        // native Vad it owns) is only ever created when the toggle is on AND the model is
-        // actually installed. Either condition being false means zero VAD instantiation and
-        // byte-for-byte identical recording behavior to before this feature existed.
+            // Auto-stop uses RMS, independent of the installed language pack.
             val silenceAutoStopEnabled = SilenceAutoStopToggle.isEnabled(context)
             val autoStopSession = if (silenceAutoStopEnabled) {
-            ModelDownloader.vadModelFile(context, SILERO_VAD_MODEL)?.let { modelFile ->
                 try {
                     transcriberHooks.createSilenceAutoStop(
-                        modelFile,
+                        context,
                         SilenceAutoStopThreshold.millisOrDefault(context),
                     ) {
                         handler.post { if (sessionLease === lease && !paused) stopAndTranscribe(StopOrigin.SILENCE) }
@@ -834,8 +828,7 @@ class DictationRuntime internal constructor(
                     Log.e(TAG, "Failed to start silence auto-stop VAD session", e)
                     null
                 }
-            }
-        } else null
+            } else null
             silenceAutoStopSession = autoStopSession
             lease.prerecordedLocalInput = liveFactory == null && !streamingActive && autoStopSession == null
 
@@ -1107,35 +1100,6 @@ class DictationRuntime internal constructor(
     }
 
     /**
-     * Pre-warms the local cleanup model (#95) at recording start on capable devices, so its cold
-     * GGUF load (mmap + first-touch page faults on a several-hundred-MB file) overlaps with the
-     * user still talking and the transcription that follows rather than consuming
-     * [CLEANUP_WATERFALL_HARD_CAP_MS]'s cleanup budget -- see [LocalCleanupModelHolder.warmUpAsync].
-     *
-     * The F-Droid Redmi Note 8T reviewer measured 1.58 GB VmRSS on a 3.6 GB device while the
-     * ~1 GB cleanup model overlapped batch ASR. [LocalCleanupPrewarmDecision] therefore defers
-     * only that speculative load on constrained hardware; capable devices retain the exact former
-     * behavior because a cold GGUF load has consumed the entire cleanup waterfall budget in use.
-     *
-     * Deliberately checked (not unconditional): only bothers when cleanup is actually enabled
-     * and the configured waterfall would use LOCAL_LLM for at least one step, since otherwise
-     * this would resident-load a multi-hundred-MB model into memory for a dictation that will
-     * never touch it (e.g. cleanup off, or an all-cloud waterfall).
-     */
-    private fun warmUpLocalCleanupModelIfNeeded(styleIntent: CleanupStyleIntent) {
-        if (!LocalCleanupPrewarmDecision.shouldWarmUp(deviceMemoryTier)) return
-        if (!PostProcessingToggle.shouldRunCleanup(PostProcessingToggle.isEnabled(context))) return
-        if (!LocalCleanupProvider.supportsStyleIntent(styleIntent, LocalCleanupProvider.RENDERED_SIMPLE_PROMPT)) return
-        val providerChain = ProviderChainStore.load(context)
-        if (!providerChain.usesLocalLlm()) return
-        val model = LocalCleanupProvider.selectedModel(context)
-        if (!LocalCleanupProvider.supportsStyleIntent(styleIntent, LocalCleanupProvider.systemPromptFor(model))) return
-        val modelPath = ModelDownloader.localCleanupModelFile(context, model)?.absolutePath
-            ?: return
-        LocalCleanupModelHolder.warmUpAsync(modelPath)
-    }
-
-    /**
      * Reloads the batch (and, if enabled, streaming) transcriber if [onTrimMemory] released them
      * under memory pressure (#98) or [unloadTranscribersIfIdle] released them after idling (#305), or reloads only batch ASR after constrained-device cleanup
      * sequencing. Both paths run when recording starts so their smaller model loads overlap with
@@ -1156,7 +1120,7 @@ class DictationRuntime internal constructor(
     /**
      * Pre-warms DNS/TCP/TLS for whatever cloud host(s) this dictation would actually call (#100
      * perceived-latency follow-up), the same "pay the cost while the user is still talking"
-     * timing [warmUpLocalCleanupModelIfNeeded]/[warmUpTranscribersIfTrimmed] already use. Reads
+     * timing [warmUpTranscribersIfTrimmed] already uses. Reads
      * the same [ProviderChainStore]/[CloudFeatureToggle] state the real transcription and cleanup
      * call sites resolve against, so this only opens connections a real call could actually use.
      *
@@ -1951,40 +1915,7 @@ class DictationRuntime internal constructor(
     }
 
     /**
-     * Current WorkManager state of [model]'s download, or null when no work has ever been
-     * enqueued for it (#139).
-     *
-     * Queried synchronously because [transcribeLocal] already runs on its own background thread
-     * -- never call this from the main thread. Any failure resolves to null, which makes
-     * [VadModelProvisioning.shouldFetch] fall through to enqueueing; `ExistingWorkPolicy.KEEP`
-     * then collapses the duplicate, so the safe direction is preserved.
-     */
-    private fun vadDownloadStateFor(model: Model): WorkInfo.State? = try {
-        WorkManager.getInstance(context)
-            .getWorkInfosForUniqueWork(ModelDownloadWorker.workName(model.archive))
-            .get()
-            .firstOrNull { !it.state.isFinished }
-            ?.state
-    } catch (e: Exception) {
-        Log.w(TAG, "Couldn't read VAD download state; treating as not in flight", e)
-        null
-    }
-
-    /**
-     * Decodes the recording one VAD-detected speech segment at a time when the Silero VAD model
-     * is available (#132), falling back to the original whole-file decode when it isn't.
-     *
-     * The segmented path is what keeps peak memory bounded by utterance length: the old path read
-     * the take into one FloatArray and handed all of it to a single `OfflineStream`, which drove
-     * ~2GB RSS on a 5:52 dictation and got the process OOM-killed before any text or error could
-     * reach the user. Contrary to this method's previous doc comment, that FloatArray was never
-     * the dominant allocation (~22MB for a 6-minute take) -- the single-shot native decode was.
-     *
-     * The fallback is deliberate rather than a hard failure: the VAD model is an optional ~1-2MB
-     * download today (see [SILERO_VAD_MODEL]), so a user who has never enabled silence auto-stop
-     * would otherwise lose local transcription entirely. Short takes are unaffected either way.
-     * Since #139 this path also provisions that model itself, so the fallback is a transient
-     * state for local-transcription users rather than a permanent one.
+     * TinyASR segments internally while reading bounded PCM chunks.
      *
      * PCM lifetime (M5 audit, 2026-08-26): [file] is deleted here on success (the transcript
      * exists, nothing downstream needs audio) and on failure of the *direct* pure-local path
@@ -2117,22 +2048,6 @@ class DictationRuntime internal constructor(
                 } else {
                     val vadStarted = timing?.now()
                     val vadModelFile = ModelDownloader.vadModelFile(context, SILERO_VAD_MODEL)
-                    // #139: provision the VAD model for local transcription itself, rather than
-                    // leaving it to the unrelated silence-auto-stop toggle (#108). Without this the
-                    // segmented decode below is unreachable for anyone who never enabled that
-                    // feature, silently pinning them to the unsegmented path #132 was filed to fix.
-                    // Asynchronous by design: this take still falls back below, and a later one gets
-                    // segmented decode once the ~644KB download lands.
-                    if (VadModelProvisioning.shouldFetch(
-                            modelInstalled = vadModelFile != null,
-                            downloadInFlight = ModelDownloadWorker.isInFlight(
-                                vadDownloadStateFor(SILERO_VAD_MODEL)
-                            ),
-                        )
-                    ) {
-                        Log.i(TAG, "VAD model missing — enqueueing download for segmented decode (#139)")
-                        ModelDownloadWorker.enqueue(context, SILERO_VAD_MODEL)
-                    }
                     val vad = vadModelFile?.let { transcriberHooks.createVad(it) }
                     if (vadStarted != null) timing.addLocalTime(LocalTimingStage.VAD_SETUP, vadStarted)
 
@@ -2161,11 +2076,9 @@ class DictationRuntime internal constructor(
                                     outcome.text
                                 }
                             } else {
-                                Log.i(TAG, "VAD model unavailable — decoding unsegmented (#132)")
-                                val samples = timing.measureLocal(LocalTimingStage.PCM_READ) { PcmFileBuffer.readAsFloatArray(file) }
                                 fallbackSegmentCount = 1
                                 timing.measureLocal(LocalTimingStage.DECODE) {
-                                    transcriberHooks.decodeLocal(transcriber, samples, SAMPLE_RATE)
+                                    transcriberHooks.decodeFile(transcriber, file)
                                 }
                             }
                             transcript to transcriber.spokenLanguage(dictationLanguage)
@@ -3114,10 +3027,6 @@ class DictationRuntime internal constructor(
         // M6 belt-and-suspenders: service teardown is terminal for any in-flight dictation, and
         // resetToIdle may never run for it. isHeld-guarded, so a no-dictation destroy is a no-op.
         releaseTranscriptionWakeLock()
-        // The cancel above makes any in-flight local completion abort at its next piece check
-        // (#83), so the holder's daemon thread can close the cached ~1 GB cleanup model promptly
-        // without this main-thread teardown waiting on it (#74).
-        LocalCleanupModelHolder.releaseAsync()
         teardownStreamingPreview()
     }
 

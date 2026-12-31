@@ -113,7 +113,7 @@ class ProcessTextActivity : Activity() {
         }?.toString()
 
         val plan = ProcessTextCleanupPlanner.plan(
-            chain = ProviderChainStore.load(this),
+            chain = LocalCleanupProvider.cleanupChain(this),
             cloudCleanupEnabled = CloudFeatureToggle.cleanupEnabled(this),
             allowLocalFallback = DictationModeToggle.allowLocalFallback(this),
             isCredentialConfigured = { kind -> ProviderCredentialStore.isConfiguredForKind(this, ProviderChainStore.load(this), kind) },
@@ -140,9 +140,9 @@ class ProcessTextActivity : Activity() {
 
     private fun messageFor(reason: ProcessTextUnavailableReason): String = when (reason) {
         ProcessTextUnavailableReason.CLOUD_CLEANUP_DISABLED ->
-            "Cloud cleanup is turned off and no on-device cleanup model is configured"
+            "Enable cloud cleanup to process selected text."
         ProcessTextUnavailableReason.NO_CLEANUP_CONFIGURED ->
-            "No cleanup provider is configured — set one up in Ramblr"
+            "No cleanup provider is configured — set one up in J-Talk"
         ProcessTextUnavailableReason.MISSING_OPENAI_KEY ->
             "Cleanup needs an OpenAI API key"
     }
@@ -359,7 +359,7 @@ class ProcessTextActivity : Activity() {
 
         progressDialog = android.app.AlertDialog.Builder(this)
             .setTitle(kind.progressTitle)
-            .setMessage("Ramblr is ${kind.progressVerb} ${request.text.length} characters.")
+            .setMessage("J-Talk is ${kind.progressVerb} ${request.text.length} characters.")
             .setNegativeButton("Cancel") { _, _ -> cancelAndFinish() }
             .setOnCancelListener { cancelAndFinish() }
             .show()

@@ -96,6 +96,7 @@ class OnDeviceFailureSignalTest {
                 createLocal = { _, _ -> fakeTranscriber() },
                 releaseLocal = {},
                 decodeLocal = { _, _, _ -> throw IllegalStateException(SECRET) },
+                decodeFile = { _, _ -> throw IllegalStateException(SECRET) },
                 runOffMain = { thread { it() } },
             ),
             engineFactory = { cacheDir, sm -> Engine(cacheDir, sm).also { engines += it } },

@@ -98,24 +98,6 @@ class CanaryLanguageTest {
         assertEquals("de", CanaryLanguage.languageOrDefault(prefs))
     }
 
-    /** End to end through the config builder: the language Canary resolves from Dictation
-     *  language reaches both srcLang and tgtLang (the user's report: German in, English out). */
-    @Test fun `Dictation language German reaches the canary recognizer config as de-to-de`() {
-        val prefs = FakeSharedPreferences(mutableMapOf(DictationLanguage.KEY to "de"))
-        val dir = java.io.File(java.nio.file.Files.createTempDirectory("m").toFile(), "sherpa-onnx-nemo-canary-180m-flash-en-es-de-fr-int8")
-        dir.mkdirs()
-        listOf("encoder.int8.onnx", "decoder.int8.onnx", "tokens.txt").forEach { java.io.File(dir, it).createNewFile() }
-        try {
-            val config = LocalTranscriber.detectModelConfig(
-                dir, canaryLanguage = CanaryLanguage.languageOrDefault(prefs),
-            )!!
-            assertEquals("de", config.modelConfig.canary.srcLang)
-            assertEquals("de", config.modelConfig.canary.tgtLang)
-        } finally {
-            dir.deleteRecursively()
-        }
-    }
-
     /** Minimal in-memory [SharedPreferences] fake — enough surface for a string-only store. */
     private class FakeSharedPreferences(
         private val values: MutableMap<String, Any?> = mutableMapOf()

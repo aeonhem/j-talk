@@ -9,7 +9,7 @@ plugins {
 }
 
 val localBench440 = providers.gradleProperty("ramblrLocalBench440").map(String::toBooleanStrict).getOrElse(false)
-val localBenchApplicationId = "com.trevornk.ramblr.w3440"
+val localBenchApplicationId = "com.jtalk.app.w3440"
 if (localBench440) layout.buildDirectory.set(layout.projectDirectory.dir("build/local-bench-440"))
 
 // Optional self-hosted OmniRoute-style cleanup gateway (see OmniRoute.kt / ADR-0001). Never
@@ -21,22 +21,6 @@ val localProperties = Properties().apply {
     if (!localBench440 && file.exists()) file.inputStream().use { load(it) }
 }
 val omniRouteBaseUrl: String = (localProperties.getProperty("OMNIROUTE_BASE_URL") ?: "").trim()
-
-// onnxruntime for the sherpa-onnx speech-to-text native build (F-Droid prep, #36): the
-// official Microsoft artifact on Maven Central (a source F-Droid trusts, unlike GitHub
-// Releases). 1.24.3 is the exact version sherpa-onnx 1.13.3 builds/tests against (its
-// build-android-arm64-v8a.sh default) and byte-for-byte the libonnxruntime.so the old
-// prebuilt AAR shipped. Its .so is packaged into the APK by AGP; its headers + .so are
-// also extracted (see extractOnnxRuntimeNative below) for the from-source JNI link.
-val onnxRuntimeVersion = "1.24.3"
-
-// A separate resolvable configuration holding just the onnxruntime AAR, so the native
-// build can unzip its headers/ and arm64-v8a/libonnxruntime.so without disturbing the
-// normal `implementation` classpath.
-val onnxRuntimeAar: Configuration = configurations.create("onnxRuntimeAar") {
-    isCanBeConsumed = false
-    isCanBeResolved = true
-}
 
 // Local release signing is enabled only when keystore.properties supplies a storeFile.
 // Both release flavors build unsigned when the file is absent.
@@ -110,7 +94,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.trevornk.ramblr"
+        applicationId = "com.jtalk.app"
         minSdk = 30
         targetSdk = 36
         versionCode = 71
@@ -159,48 +143,15 @@ android {
         externalNativeBuild {
             cmake {
                 abiFilters += "arm64-v8a"
-                // Point sherpa-onnx's from-source build at the Maven onnxruntime AAR's
-                // extracted headers + arm64 .so (see extractOnnxRuntimeNative below and
-                // src/main/cpp/sherpa_onnx/CMakeLists.txt). Uses toString() rather than
-                // .get().asFile so the path resolves lazily at task-graph time.
-                val onnxDir = layout.buildDirectory.dir("onnxruntime-$onnxRuntimeVersion")
-                arguments += "-DSHERPA_ONNXRUNTIME_INCLUDE_DIR=${onnxDir.get().asFile}/headers"
-                arguments += "-DSHERPA_ONNXRUNTIME_LIB_DIR=${onnxDir.get().asFile}/jni/arm64-v8a"
+                arguments += "-DANDROID_SUPPORT_FLEXIBLE_PAGE_SIZES=ON"
             }
         }
     }
 
-    // Both native components are built from source via CMake. AGP allows only one
-    // externalNativeBuild.cmake.path per module, so a thin root CMakeLists.txt
-    // add_subdirectory()s both: llama_cleanup (on-device LLM cleanup, #37, against the
-    // ../llama.cpp submodule) and sherpa_onnx (speech-to-text, F-Droid prep, against the
-    // ../sherpa-onnx submodule). See src/main/cpp/CMakeLists.txt.
     externalNativeBuild {
         cmake {
             path = file("src/main/cpp/CMakeLists.txt")
-        }
-    }
-
-    // The onnxruntime AAR bundles arm64-v8a/libonnxruntime4j_jni.so -- the JNI glue for
-    // onnxruntime's *own* Java API, which the app never touches (sherpa-onnx calls the C++
-    // API directly). Drop it so only the two .so files actually used ship in the APK.
-    //
-    // The armv9 ggml CPU variants (#187) are dropped for a different reason: they build fine and
-    // would be selected, but they're slower. llama_cleanup/CMakeLists.txt turns on
-    // GGML_CPU_ALL_VARIANTS for runtime CPU dispatch, which emits seven arm64 variants. ggml
-    // picks by a feature-count score, not by speed, so any SVE2-capable device prefers
-    // armv9.0_1 over armv8.6_1 -- and on a Pixel 10a that measured 1.45x SLOWER on prompt eval
-    // (447.88 vs 688.35 t/s, llama-bench pp128, Q4_0, 6 threads), because Tensor's SVE is
-    // 128-bit, the same width as the NEON kernels it displaces. Excluding them here means
-    // SVE devices fall back to armv8.6_1, i.e. exactly what shipped before this change, and
-    // saves ~4.6MB. Keep in sync with kCpuVariantLibs in LLMInference.cpp (the CMake file
-    // hard-fails if upstream renames these targets).
-    packaging {
-        jniLibs {
-            excludes += "**/libonnxruntime4j_jni.so"
-            excludes += "**/libggml-cpu-android_armv9.0_1.so"
-            excludes += "**/libggml-cpu-android_armv9.2_1.so"
-            excludes += "**/libggml-cpu-android_armv9.2_2.so"
+            version = "3.22.1"
         }
     }
 
@@ -263,13 +214,13 @@ kotlin {
     }
 }
 
-// Names the built APK "Ramblr-<versionName>-<flavor>-<buildType>.apk" (e.g.
-// Ramblr-1.0.10-github-debug.apk) instead of Gradle's generic default
+// Names the built APK "J-Talk-<versionName>-<flavor>-<buildType>.apk" (e.g.
+// J-Talk-1.0.10-github-debug.apk) instead of Gradle's generic default
 // "app-github-debug.apk"/"app-storefront-release.apk", so a file downloaded from GitHub
 // Releases or shared directly is recognizable by filename alone. The flavor name was added
 // alongside the "distribution" flavor split (self-update mechanism) -- before that split
 // there was only ever one flavor-less variant, so this used to just be
-// "Ramblr-<versionName>-<buildType>.apk"; anything reading that old filename pattern (CI
+// "J-Talk-<versionName>-<buildType>.apk"; anything reading that old filename pattern (CI
 // artifact globs, the release workflow, scripts/cut-release.sh, SelfUpdateResolver) needs
 // updating in lockstep with this rename.
 //
@@ -292,7 +243,7 @@ androidComponents {
             val versionName = output.versionName.get()
             val benchSuffix = if (localBench440) "-w3440-local" else ""
             output.outputFileName.set(
-                "Ramblr-$versionName-${variant.flavorName}-${variant.buildType}$benchSuffix.apk",
+                "J-Talk-$versionName-${variant.flavorName}-${variant.buildType}$benchSuffix.apk",
             )
         }
     }
@@ -338,12 +289,6 @@ dependencies {
     implementation("androidx.security:security-crypto:1.1.0-alpha07")
     implementation("androidx.work:work-runtime-ktx:2.11.2")
 
-    // Packages arm64-v8a/libonnxruntime.so into the APK; the sherpa-onnx JNI lib (built
-    // from source) links against it at runtime. See onnxRuntimeVersion above.
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:$onnxRuntimeVersion")
-    // Same artifact, resolved into a private configuration purely so the native build can
-    // read its headers + .so (the `@aar` classifier keeps transitive deps out).
-    onnxRuntimeAar("com.microsoft.onnxruntime:onnxruntime-android:$onnxRuntimeVersion@aar")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
@@ -362,133 +307,20 @@ dependencies {
     androidTestImplementation("androidx.test:runner:1.6.2")
 }
 
-// Unzips the onnxruntime AAR's C/C++ headers and arm64-v8a libonnxruntime.so into
-// build/onnxruntime-<version>/ so the sherpa-onnx from-source CMake build can compile and
-// link against them (see src/main/cpp/sherpa_onnx/CMakeLists.txt). Hooked onto the CMake
-// configure/build tasks below (not preBuild) so it runs only for assemble*, never for
-// testDebugUnitTest, which doesn't touch the native build.
-val onnxRuntimeExtractDir = layout.buildDirectory.dir("onnxruntime-$onnxRuntimeVersion")
-val extractOnnxRuntimeNative = tasks.register<Copy>("extractOnnxRuntimeNative") {
-    description = "Extracts onnxruntime $onnxRuntimeVersion headers + arm64-v8a .so for " +
-        "the sherpa-onnx from-source native build (F-Droid prep, #36)."
-    from(onnxRuntimeAar.elements.map { it.map { artifact -> zipTree(artifact) } }) {
-        include("headers/**", "jni/arm64-v8a/libonnxruntime.so")
-    }
-    into(onnxRuntimeExtractDir)
+
+val buildTinyAsrRust = tasks.register<Exec>("buildTinyAsrRust") {
+    val tiny = rootProject.file("tinyasr")
+    workingDir(tiny)
+    inputs.files(tiny.resolve("Cargo.toml"), tiny.resolve("src"))
+    outputs.file(tiny.resolve("target/aarch64-linux-android/release/libtinyasr.a"))
+    commandLine("cargo", "build", "--release", "--target", "aarch64-linux-android",
+        "--features", "c-api", "--target-dir", "target")
 }
 
 tasks.matching {
     it.name.startsWith("configureCMake") || it.name.startsWith("buildCMake")
 }.configureEach {
-    dependsOn(extractOnnxRuntimeNative)
-}
-
-// --- Post-link .comment stripping (F-Droid MR fdroid/fdroiddata!42401 follow-up, 2026-07-16) --
-//
-// Root cause: F-Droid's Vagrant buildserver and GitHub Actions' ubuntu-latest runner produce
-// byte-different native .so files even from an identical source commit + pinned NDK version.
-// Diffed with llvm-readelf -S against a real failed F-Droid buildserver artifact vs. a GitHub
-// Actions build of the same commit: every section matched except a single ELF `.comment`
-// (SHF_MERGE|SHF_STRINGS) section, which differs in size/content because each host's linker
-// pulls a different prebuilt NDK crt/libunwind object first, appending a distinct linker-ident
-// string (+bolt/-bolt, +mlgo/-mlgo flags baked in per build host, not per source or compiler
-// invocation this build controls). Verified fix: `llvm-strip --strip-all` on both hosts'
-// output produces byte-identical libraries (sha256-matched for all 7 native libs Ramblr ships).
-//
-// TWO THINGS THAT DID NOT WORK, kept here so a future pass doesn't repeat them:
-// 1. `-Wl,--strip-all` as a CMAKE_SHARED_LINKER_FLAGS entry (src/main/cpp/CMakeLists.txt) --
-//    this is a LINKER flag and only strips .symtab/.strtab, never touches .comment (confirmed:
-//    a real MR pipeline run with only this flag still failed with all 7 libs differing).
-// 2. A CMake-level add_custom_target(... ALL) with a llvm-strip POST_BUILD step -- CMake's own
-//    "ALL" target is never invoked by AGP: android_gradle_build.json's buildTargetsCommandComponents
-//    shows AGP calls `ninja <explicit target list>`, never `ninja all`, so any CMake target not
-//    in that explicit list (which only ever contains the actual shared-library targets AGP
-//    needs to package) silently never runs, however it's declared.
-//
-// Actual fix: a real strip pass over AGP's OWN merged-native-libs intermediate directory,
-// hooked as a Gradle task between mergeNativeLibs (creates the merged tree) and
-// stripDebugSymbols (AGP's own debug-symbol strip, further downstream) so this runs on every
-// release variant's native libs before packaging, regardless of which CMake targets AGP chose
-// to invoke that run.
-//
-// NDK host-tag detection: this must resolve on both a macOS dev machine (darwin-x86_64) and
-// Linux CI/F-Droid buildservers (linux-x86_64) -- os.name is the standard Gradle-visible JVM
-// property for this, no NDK-side "current host" indirection exists to query instead.
-val ndkHostTag = when {
-    org.gradle.internal.os.OperatingSystem.current().isMacOsX -> "darwin-x86_64"
-    org.gradle.internal.os.OperatingSystem.current().isLinux -> "linux-x86_64"
-    else -> "windows-x86_64"
-}
-// AGP 9 removed android.sdkDirectory; androidComponents.sdkComponents is the replacement.
-val ramblrLlvmStrip = androidComponents.sdkComponents.sdkDirectory.get().asFile.resolve(
-    "ndk/${android.ndkVersion}/toolchains/llvm/prebuilt/$ndkHostTag/bin/llvm-strip"
-)
-tasks.matching { it.name.matches(Regex("merge.*ReleaseNativeLibs")) }.configureEach {
-    doLast {
-        if (!ramblrLlvmStrip.exists()) {
-            logger.warn("Ramblr reproducible-build strip skipped: llvm-strip not found at $ramblrLlvmStrip")
-            return@doLast
-        }
-        outputs.files.files.forEach { outDir ->
-            outDir.walkTopDown()
-                .filter { it.isFile && it.name.endsWith(".so") }
-                .forEach { soFile ->
-                    // Project.exec was removed in Gradle 9; providers.exec is the replacement.
-                    // .result.get() runs the process and (default isIgnoreExitValue=false)
-                    // fails the build on a non-zero exit, same as exec{} did.
-                    providers.exec {
-                        commandLine(ramblrLlvmStrip.absolutePath, "--strip-all", soFile.absolutePath)
-                    }.result.get()
-                }
-        }
-
-        // Reproducibility gate (#268). `--strip-all` above CANNOT remove .note.gnu.build-id:
-        // that section is SHF_ALLOC, so llvm-strip keeps it by design. LLD's build-id hash
-        // covers the linked output including absolute build paths, so any library that carries
-        // one is guaranteed to differ between this host and F-Droid's buildserver -- which is
-        // exactly how v1.0.30 failed (the four libggml-cpu-android_*.so MODULE targets differed
-        // in precisely the 20 bytes of that note's descriptor and nothing else).
-        //
-        // The linker flags in llama_cleanup/CMakeLists.txt are the fix; this is the assertion
-        // that they actually took effect on every packaged library. Cheap, and it fails the
-        // release build here instead of surfacing a week later as a red F-Droid MR.
-        val ramblrLlvmReadelf = ramblrLlvmStrip.resolveSibling("llvm-readelf")
-        if (!ramblrLlvmReadelf.exists()) {
-            logger.warn("Ramblr build-id check skipped: llvm-readelf not found at $ramblrLlvmReadelf")
-            return@doLast
-        }
-        // Prebuilt third-party binaries we ship but do NOT link: libomp.so ships inside the
-        // pinned NDK, libonnxruntime.so is downloaded as a pinned release artifact. Their
-        // build-ids were baked in by whoever built them, so they are byte-identical on every
-        // host and cannot cause a reproducibility failure. This is not an assumption: F-Droid's
-        // buildserver reproduced versionCodes 26/27/28 byte-for-byte with these exact files
-        // already present and carrying build-ids (fdroiddata!42401). Only libraries THIS build
-        // links are host-sensitive, and those are what the linker flags cover.
-        val ramblrPrebuiltSos = setOf("libomp.so", "libonnxruntime.so")
-        val withBuildId = outputs.files.files.flatMap { outDir ->
-            outDir.walkTopDown()
-                .filter { it.isFile && it.name.endsWith(".so") }
-                .filter { it.name !in ramblrPrebuiltSos }
-                .filter { soFile ->
-                    val sections = providers.exec {
-                        commandLine(ramblrLlvmReadelf.absolutePath, "-S", soFile.absolutePath)
-                    }.standardOutput.asText.get()
-                    sections.contains(".note.gnu.build-id")
-                }
-                .map { it.name }
-                .toList()
-        }
-        if (withBuildId.isNotEmpty()) {
-            throw GradleException(
-                "Reproducible-build check failed (#268): these native libraries still carry a " +
-                    "host-dependent .note.gnu.build-id and will not reproduce on F-Droid's " +
-                    "buildserver: ${withBuildId.sorted().joinToString(", ")}. " +
-                    "Ensure -Wl,--build-id=none is applied to the linker flags for their target " +
-                    "kind in app/src/main/cpp/llama_cleanup/CMakeLists.txt -- note MODULE targets " +
-                    "take CMAKE_MODULE_LINKER_FLAGS, not CMAKE_SHARED_LINKER_FLAGS."
-            )
-        }
-    }
+    dependsOn(buildTinyAsrRust)
 }
 
 // Manual dev tool for provider prompt comparison (#2) and offline dictation quality replay (#425).
@@ -530,13 +362,3 @@ tasks.register<JavaExec>("runGeminiTranscriptionBenchmark") {
     mainClass.set("com.trevornk.ramblr.tools.GeminiTranscriptionBenchmarkKt")
     classpath = tasks.named<Test>("testGithubDebugUnitTest").get().classpath
 }
-
-// Native libs (#36/#37, F-Droid prep): both the speech-to-text lib (libsherpa-onnx-jni.so,
-// against the ../sherpa-onnx submodule) and the on-device LLM cleanup shim (against the
-// ../llama.cpp submodule) are built from source via the externalNativeBuild/cmake block in
-// the `android {}` block above (root CMakeLists at src/main/cpp/CMakeLists.txt). sherpa-onnx
-// used to be fetched as a prebuilt release AAR from GitHub Releases, but F-Droid disallows
-// prebuilt binaries from untrusted sources, so that fetchSherpaOnnxNativeLibs task and its
-// SHA-256 pin were removed in favour of this source build. onnxruntime now comes from Maven
-// Central (see onnxRuntimeVersion / extractOnnxRuntimeNative above). See
-// app/src/main/cpp/sherpa_onnx/README.md and llama_cleanup/README.md for the full setup.

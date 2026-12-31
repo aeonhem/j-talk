@@ -31,7 +31,6 @@ class TranscriptionActivity : BaseSettingsActivity() {
     private lateinit var routingSummaryRowSub: TextView
     private lateinit var dictationLanguageRowSub: TextView
     private lateinit var localThreadsRowSub: TextView
-    private lateinit var canaryLanguageRowSub: TextView
     private lateinit var compressedUploadSwitch: MaterialSwitch
     private lateinit var cloudLiveSwitch: MaterialSwitch
     private lateinit var cloudLiveRowSub: TextView
@@ -113,7 +112,6 @@ class TranscriptionActivity : BaseSettingsActivity() {
 
         // #290: spoken-language hint for cloud transcription. Lives here, next to the
         // local/cloud choice, because a wrong-language transcript is a transcription problem;
-        // the local-only Canary token sits just below, under On-device tuning.
         val languageHeading = sectionHeader("Language").also { root.addView(it) }
         val languageRow = settingsRow("Dictation language", dictationLanguageSummary(), indent = 0) {
             promptDictationLanguage()
@@ -135,15 +133,6 @@ class TranscriptionActivity : BaseSettingsActivity() {
         localThreadsRowSub = localThreadsRow.findViewWithTag("subtitle")
         root.addView(localThreadsRow)
 
-        // Canary source language (#177): same developer-ish tuning tier as the threads knob
-        // above. Only the Canary model reads this -- see CanaryLanguage's kdoc for why the
-        // wrong language token doesn't just degrade output but collapses it entirely.
-        val canaryLanguageRow = settingsRow(
-            "Canary language", canaryLanguageSummary(),
-            details = "The language you speak when dictating with the Canary local model. Only affects Canary; other models ignore this",
-        ) { promptCanaryLanguage() }
-        canaryLanguageRowSub = canaryLanguageRow.findViewWithTag("subtitle")
-        root.addView(canaryLanguageRow)
 
         root.addView(sectionHeader("Cloud transcription options"))
 
@@ -173,7 +162,7 @@ class TranscriptionActivity : BaseSettingsActivity() {
             "Live cloud transcription", cloudLiveSubtitle(), cloudLiveSwitch,
             details = "Experimental. Streams audio to Gemini while you speak, so text appears as you talk " +
                 "instead of after you stop.\n" +
-                "\u2022 Ramblr keyboard only. Needs cloud transcription and a Gemini key.\n" +
+                "\u2022 J-Talk keyboard only. Needs cloud transcription and a Gemini key.\n" +
                 "\u2022 Doesn't change which provider transcribes you, or the order of your Cloud providers.\n" +
                 "\u2022 Unproven on real devices and roughly 1.8x the cost of the normal upload, so it is off until you turn it on.\n" +
                 "\u2022 If a stream fails, the recording still finishes over the normal path.",
@@ -220,7 +209,6 @@ class TranscriptionActivity : BaseSettingsActivity() {
 
     private fun refresh() {
         val useLocal = prefs().getBoolean("use_local", true)
-        prefetchVadModel(useLocal)
         cloudSwitch.isChecked = !useLocal
 
         // #276: don't hide the inactive side outright -- a fallback toggle can still route to it
@@ -242,7 +230,6 @@ class TranscriptionActivity : BaseSettingsActivity() {
         routingSummaryRowSub.text = effectiveTranscriptionRouting()
         dictationLanguageRowSub.text = dictationLanguageSummary()
         localThreadsRowSub.text = localThreadsSummary()
-        canaryLanguageRowSub.text = canaryLanguageSummary()
         compressedUploadSwitch.isChecked = CompressedUploadToggle.isEnabled(this)
         cloudLiveSwitch.isChecked = CloudLiveToggle.isEnabled(this)
         cloudLiveRowSub.text = cloudLiveSubtitle()
@@ -262,9 +249,9 @@ class TranscriptionActivity : BaseSettingsActivity() {
     private fun dictationLanguageSummary(): String {
         val lang = DictationLanguage.languageOrNull(this)
         return if (lang == null) {
-            "Auto-detect. Set this if your speech comes back in the wrong language"
+            "Auto-detect in the cloud. TinyASR uses English."
         } else {
-            "${DictationLanguage.label(lang)}. Sent to cloud transcription so it doesn't guess, and used by the Canary local model"
+            "${DictationLanguage.label(lang)}. TinyASR uses English if the model lacks this language."
         }
     }
 
@@ -284,9 +271,7 @@ class TranscriptionActivity : BaseSettingsActivity() {
             addView(TextView(this@TranscriptionActivity).apply {
                 text = "The language you speak. Cloud transcription normally guesses it from the " +
                     "audio and can guess English, which makes your speech come back in English. " +
-                    "Choosing your language stops the guessing. The Canary on-device model also " +
-                    "uses it when it is English, Spanish, German or French (you can override " +
-                    "that below, under On-device tuning). Other on-device models aren't affected."
+                    "TinyASR uses English for Auto-detect and unsupported languages."
                 textSize = 14f
                 setTextColor(attrColor(android.R.attr.textColorSecondary))
                 setPadding(0, dp(8), 0, 0)
@@ -296,8 +281,6 @@ class TranscriptionActivity : BaseSettingsActivity() {
             .setCustomTitle(titleView)
             .setSingleChoiceItems(labels, checkedIndex) { dialog, which ->
                 DictationLanguage.setLanguage(this, codes[which])
-                // Canary follows this language by default and bakes it in at load time (#294).
-                LocalModelReload.reloadIfCanaryActive(this)
                 refresh()
                 dialog.dismiss()
             }
@@ -355,68 +338,6 @@ class TranscriptionActivity : BaseSettingsActivity() {
             .show()
     }
 
-    // --- Canary source language (#177), moved from the former Fine-tuning screen ---
-
-    private val canaryLanguageLabels = mapOf(
-        "en" to "English (en)",
-        "es" to "Spanish (es)",
-        "de" to "German (de)",
-        "fr" to "French (fr)",
-    )
-
-    private fun canaryLanguageSummary(): String {
-        val lang = CanaryLanguage.languageOrDefault(this)
-        val label = canaryLanguageLabels[lang] ?: lang
-        val source = if (CanaryLanguage.followsDictationLanguage(this)) "follows Dictation language" else "set here"
-        return "$label, $source"
-    }
-
-    /** Fixed-list picker modeled on [promptLocalTranscriptionThreads]: "Follow Dictation language"
-     *  first (the default, #294), then exactly the four languages the shipped canary-180m-flash
-     *  model supports, no free-form entry. Applies immediately by reloading the running
-     *  recognizer: the language is baked in when it is created. */
-    private fun promptCanaryLanguage() {
-        // Same AlertDialog gotcha as promptLocalTranscriptionThreads: setMessage() and
-        // setSingleChoiceItems() share the content area, so the explanatory copy must ride in a
-        // custom title view or the language list silently never renders.
-        val languages = CanaryLanguage.SUPPORTED
-        val dictation = DictationLanguage.languageOrNull(this)
-        val followLabel = "Follow Dictation language (" +
-            (if (dictation != null && dictation in languages) canaryLanguageLabels[dictation] ?: dictation
-            else "English unless Dictation language is one of Canary's four") + ")"
-        val labels = (listOf(followLabel) + languages.map { canaryLanguageLabels[it] ?: it }).toTypedArray()
-        val explicit = CanaryLanguage.explicitOrNull(this)
-        val checkedIndex = if (explicit == null) 0 else languages.indexOf(explicit) + 1
-        val titleView = vertical(dp(20), dp(20)).apply {
-            addView(TextView(this@TranscriptionActivity).apply {
-                text = "Canary language"
-                textSize = 20f
-                setTextColor(attrColor(android.R.attr.textColorPrimary))
-            })
-            addView(TextView(this@TranscriptionActivity).apply {
-                text = "The language you speak when dictating with the Canary local model. " +
-                    "Canary needs to be told the source language -- with the wrong one it " +
-                    "answers in English or produces garbage instead of your words. By default " +
-                    "it follows Dictation language (above). Only affects the Canary " +
-                    "model; other local models detect or fix their language on their own."
-                textSize = 14f
-                setTextColor(attrColor(android.R.attr.textColorSecondary))
-                setPadding(0, dp(8), 0, 0)
-            })
-        }
-        android.app.AlertDialog.Builder(this)
-            .setCustomTitle(titleView)
-            .setSingleChoiceItems(labels, checkedIndex) { dialog, which ->
-                if (which == 0) CanaryLanguage.followDictationLanguage(this)
-                else CanaryLanguage.setLanguage(this, languages[which - 1])
-                LocalModelReload.reloadIfCanaryActive(this)
-                refresh()
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
     // --- Experimental: live cloud transcription (#233 Phase 1), moved from Cloud providers ---
 
     /** Delegates to the pure [cloudLiveSubtitleText], reading the same three inputs
@@ -445,29 +366,6 @@ class TranscriptionActivity : BaseSettingsActivity() {
         allowCloudFallback = DictationModeToggle.allowCloudFallback(this),
         isConfigured = { ProviderCredentialStore.isConfiguredOrLegacy(this, it) },
     )
-
-    /**
-     * Provisions the Silero VAD model whenever this screen shows on-device transcription as the
-     * active mode (#169), covering the user who switches to local here rather than in onboarding.
-     *
-     * Called from [refresh] so it also catches the pre-existing local user who upgraded from a
-     * build without this prefetch: their first visit to this screen provisions the model instead
-     * of leaving it to a dictation that would decode unsegmented. Cheap to call repeatedly — the
-     * predicate short-circuits once the model is on disk, and `ExistingWorkPolicy.KEEP` collapses
-     * a duplicate enqueue during the download window.
-     */
-    private fun prefetchVadModel(useLocal: Boolean) {
-        if (!VadModelProvisioning.shouldPrefetchForLocalMode(
-                localTranscriptionSelected = useLocal,
-                modelInstalled = ModelDownloader.vadModelFile(this, SILERO_VAD_MODEL) != null,
-            )
-        ) {
-            return
-        }
-        android.util.Log.i(TAG, "Local mode active — prefetching VAD model for segmented decode (#169)")
-        ModelDownloadWorker.enqueue(this, SILERO_VAD_MODEL)
-    }
-
     /**
      * Applies a change to the local/cleanup toggles, inserting the one-time consent dialog from
      * #23 when the change would first combine local transcription with cleanup. Mirrors
@@ -652,7 +550,7 @@ class TranscriptionActivity : BaseSettingsActivity() {
         android.app.AlertDialog.Builder(this)
             .setTitle("Delete ${model.name}?")
             .setMessage(if (ModelDownloader.isInstalled(this, model)) {
-                "This frees ${model.sizeMb} MB of storage.$activeNote You can download it again later."
+                "This removes the pack from dictation and live preview.$activeNote You can download it again later."
             } else {
                 "This removes the downloaded files for ${model.name}. You can start a new download later."
             })
@@ -672,6 +570,7 @@ class TranscriptionActivity : BaseSettingsActivity() {
                 )
                 prefs().edit().putString("model_name", newSelection).apply()
                 WhisperAccessibilityService.instance?.reloadModel()
+                WhisperAccessibilityService.instance?.reloadStreamingModel()
             }
             if (isFinishing || isDestroyed) return@remove
             toast(if (result.isSuccess) "${model.name} deleted" else "Couldn't delete ${model.name}")

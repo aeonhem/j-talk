@@ -12,36 +12,7 @@ import java.io.DataInputStream
 import java.io.File
 import java.io.IOException
 
-/**
- * On-device local ASR decode benchmark (#198) -- the evidence gate that decides whether a big
- * catalog entry (concretely: Parakeet Unified 0.6B, #197) ever earns `recommended` status. Unit
- * tests can pin catalog metadata, but only a real decode on real hardware answers "is a 0.6B
- * model's latency acceptable on this phone", so this is an instrumented test, deliberately the
- * only one in the repo (the androidTest source set and runner config exist for it alone).
- *
- * NOT part of any build/check gate, and never run in CI -- it needs model files pushed to the
- * device first. Invocation shape (after `adb push`ing model dirs, each with its `test_wavs/`,
- * into the app's `filesDir/bench_models/` via run-as):
- *
- * ```
- * adb shell am instrument -w \
- *   -e class com.trevornk.ramblr.AsrDecodeBenchmark \
- *   [-e benchDir bench_models] [-e threads 2] [-e repeats 3] \
- *   com.trevornk.ramblr.test/androidx.test.runner.AndroidJUnitRunner
- * adb shell run-as com.trevornk.ramblr cat files/bench_results.json
- * ```
- *
- * Isolation contract: models are read from `filesDir/<benchDir>` ("bench_models" by default), a
- * SIBLING of the real "models" directory, and SharedPreferences are never touched -- running the
- * benchmark must not disturb the user's installed models or selected-model configuration in any
- * way. Configs are built with [LocalTranscriber.detectModelConfig] (public static, prefs-free by
- * design) and the [com.k2fsa.sherpa.onnx.OfflineRecognizer] is constructed directly rather than
- * through [LocalTranscriber.create], which reads the thread-count preference.
- *
- * The native lib needs no special handling: instrumentation runs in the app's own process, and
- * OfflineRecognizer's companion init block does `System.loadLibrary("sherpa-onnx-jni")` on first
- * touch -- the exact path production takes (verified against the vendored OfflineRecognizer.kt).
- */
+/** Benchmark each TinyASR pack under files/bench_models with its test_wavs directory. */
 @RunWith(AndroidJUnit4::class)
 class AsrDecodeBenchmark {
 
@@ -102,16 +73,8 @@ class AsrDecodeBenchmark {
         Log.i(TAG, "wrote ${File(ctx.filesDir, RESULTS_FILE).absolutePath}")
     }
 
-    /** Decodes every wav under [modelDir]/test_wavs (every sherpa archive ships them) [repeats]
-     *  times, logging one line per decode and returning the per-decode records. */
     private fun benchmarkModel(modelDir: File, threads: Int, repeats: Int): JSONArray {
         val decodes = JSONArray()
-
-        val config = LocalTranscriber.detectModelConfig(modelDir, threads)
-        if (config == null) {
-            Log.w(TAG, "model=${modelDir.name} SKIP: detectModelConfig found no known layout")
-            return decodes
-        }
 
         val wavs = File(modelDir, "test_wavs")
             .listFiles { f -> f.isFile && f.name.endsWith(".wav", ignoreCase = true) }
@@ -122,8 +85,7 @@ class AsrDecodeBenchmark {
             return decodes
         }
 
-        val recognizer = com.k2fsa.sherpa.onnx.OfflineRecognizer(assetManager = null, config = config)
-        try {
+        TinyAsrOfflineFileDecoder(modelDir, threads).use { recognizer ->
             for (wav in wavs) {
                 val samples = try {
                     readWavMono16(wav)
@@ -133,17 +95,10 @@ class AsrDecodeBenchmark {
                 }
                 val audioMs = samples.size * 1000L / 16_000
                 repeat(repeats) { i ->
-                    val stream = recognizer.createStream()
-                    val startNs = System.nanoTime()
-                    val text: String
-                    try {
-                        stream.acceptWaveform(samples, sampleRate = 16_000)
-                        recognizer.decode(stream)
-                        text = recognizer.getResult(stream).text
-                    } finally {
-                        stream.release()
-                    }
-                    val decodeMs = (System.nanoTime() - startNs) / 1_000_000
+                    val result = recognizer.decode(samples, 16_000)
+                    result.error?.let { throw it }
+                    val text = checkNotNull(result.text)
+                    val decodeMs = checkNotNull(result.decodeNs) / 1_000_000
                     val rtf = if (audioMs > 0) decodeMs.toDouble() / audioMs else 0.0
                     Log.i(
                         TAG,
@@ -161,20 +116,11 @@ class AsrDecodeBenchmark {
                     )
                 }
             }
-        } finally {
-            recognizer.release()
+        }
         }
         return decodes
     }
 
-    /**
-     * Minimal 16-bit PCM mono WAV reader: RIFF header check, then a chunk walk to `fmt ` and
-     * `data`, converting to the [-1, 1) FloatArray sherpa-onnx expects (/32768f, matching the
-     * PCM conversion the production capture path uses). Inline because the vendored
-     * com.k2fsa.sherpa.onnx sources ship no WaveReader (checked before writing this) and the
-     * sherpa test_wavs are all plain 16kHz s16le mono -- anything else is rejected loudly
-     * rather than decoded as garbage.
-     */
     private fun readWavMono16(file: File): FloatArray {
         DataInputStream(file.inputStream().buffered()).use { input ->
             fun readTag() = String(ByteArray(4).also { input.readFully(it) }, Charsets.US_ASCII)

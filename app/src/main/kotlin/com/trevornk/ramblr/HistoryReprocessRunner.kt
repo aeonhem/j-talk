@@ -13,7 +13,7 @@ internal fun historyReprocessEnvironment(
     savedAccessDenial = { HistoryReprocessBlock.PRIVATE.takeIf { privateMode() } },
     retentionEnabled = retentionEnabled,
     contains = { it in store.all() },
-    entries = { ProviderChainStore.load(context).capableEntriesFor(needsTranscription = false) },
+    entries = { LocalCleanupProvider.cleanupChain(context).capableEntriesFor(needsTranscription = false) },
     cloudEnabled = { CloudFeatureToggle.cleanupEnabled(context) },
     consentMissing = { KeyboardTranslationReadiness.consentMissing(context) },
     credential = { entry ->
@@ -26,12 +26,7 @@ internal fun historyReprocessEnvironment(
             }
         }
     },
-    localModel = {
-        val model = LocalCleanupProvider.selectedModel(context)
-        ModelDownloader.localCleanupModelFile(context, model)?.takeIf { it.isFile }?.let {
-            HistoryLocalModel(it.absolutePath, model.name, LocalCleanupProvider.systemPromptFor(model))
-        }
-    },
+    localModel = { null },
     actionCurrent = { action ->
         when (action) {
             is HistoryReprocessAction.Cleanup -> action.persona in PersonaRegistry.all(context)

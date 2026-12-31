@@ -26,9 +26,9 @@ internal object OnboardingGuidedExample {
 
     fun routeInstructions(mode: OnboardingSetupMode): String = when (mode) {
         OnboardingSetupMode.FLOATING_BUTTON ->
-            "Floating button. In a text field, tap Ramblr’s floating button, speak, and tap again to insert."
+            "Floating button. In a text field, tap J-Talk’s floating button, speak, and tap again to insert."
         OnboardingSetupMode.VOICE_KEYBOARD ->
-            "Ramblr Voice keyboard. In a text field, switch to Ramblr Voice and tap its microphone."
+            "J-Talk Voice keyboard. In a text field, switch to J-Talk Voice and tap its microphone."
     }
 
     fun show(activity: Activity, setupMode: OnboardingSetupMode?, onReturn: () -> Unit): AlertDialog {

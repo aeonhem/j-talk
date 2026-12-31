@@ -12,28 +12,15 @@ class ModelDownloadWorkerTest {
 
     @Test fun `workName is derived from the archive name`() {
         assertEquals(
-            "model-download:sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8",
-            ModelDownloadWorker.workName("sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8")
+            "model-download:tinyasr-en-es-it-pt",
+            ModelDownloadWorker.workName("tinyasr-en-es-it-pt")
         )
     }
 
-    @Test fun `workName differs for different archives across all three catalogs, so downloads don't collide`() {
-        val names = (MODEL_CATALOG + STREAMING_MODEL_CATALOG + LOCAL_CLEANUP_MODEL_CATALOG)
+    @Test fun `workName differs for different archives across TinyASR packs, so downloads don't collide`() {
+        val names = MODEL_CATALOG
             .map { ModelDownloadWorker.workName(it.archive) }
         assertEquals(names.size, names.toSet().size)
-    }
-
-    @Test fun `worker's model lookup covers the offline, streaming, and local-cleanup catalogs`() {
-        // Mirrors ModelDownloadWorker.doWork()'s lookup so a download request for a model in any of
-        // the three catalogs is recognized, not rejected as "Unknown model". Previously the third
-        // (local-cleanup) catalog wasn't exercised here (audit test-gap #7).
-        val all = MODEL_CATALOG + STREAMING_MODEL_CATALOG + LOCAL_CLEANUP_MODEL_CATALOG
-        assertEquals(STREAMING_MODEL, all.firstOrNull { it.archive == STREAMING_MODEL.archive })
-        assertEquals(MODEL_CATALOG.first(), all.firstOrNull { it.archive == MODEL_CATALOG.first().archive })
-        assertEquals(
-            LOCAL_CLEANUP_MODEL_CATALOG.first(),
-            all.firstOrNull { it.archive == LOCAL_CLEANUP_MODEL_CATALOG.first().archive },
-        )
     }
 
     // -- reload-kind classification for post-download service activation (#H5) --
@@ -45,20 +32,8 @@ class ModelDownloadWorkerTest {
         )
     }
 
-    @Test fun `a downloaded streaming model needs a streaming reload`() {
-        assertEquals(
-            ModelDownloadWorker.ModelReloadKind.STREAMING,
-            ModelDownloadWorker.reloadKindFor(STREAMING_MODEL.archive)
-        )
-    }
-
-    @Test fun `a downloaded local-cleanup model needs no native reload`() {
-        // Local-cleanup models are loaded on demand by file path at cleanup time, so there is no
-        // slot to reload -- but the archive must still be recognized (not null).
-        assertEquals(
-            ModelDownloadWorker.ModelReloadKind.LOCAL_CLEANUP,
-            ModelDownloadWorker.reloadKindFor(LOCAL_CLEANUP_MODEL.archive)
-        )
+    @Test fun `retired cleanup downloads do not trigger a reload`() {
+        assertEquals(null, ModelDownloadWorker.reloadKindFor(LOCAL_CLEANUP_MODEL.archive))
     }
 
     @Test fun `an unknown archive maps to no reload`() {
@@ -68,7 +43,7 @@ class ModelDownloadWorkerTest {
     @Test fun `every downloadable catalog model classifies to a non-null reload kind`() {
         // Guards against a future catalog addition that the post-download activation path would
         // silently ignore (never reloading it into the running service, reviving the #H5 bug).
-        (MODEL_CATALOG + STREAMING_MODEL_CATALOG + LOCAL_CLEANUP_MODEL_CATALOG).forEach { model ->
+        MODEL_CATALOG.forEach { model ->
             assertTrue(
                 "no reload kind for ${model.archive}",
                 ModelDownloadWorker.reloadKindFor(model.archive) != null

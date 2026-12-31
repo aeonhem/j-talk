@@ -104,7 +104,7 @@ internal object KeyboardTranslationReadiness {
                 ProviderCredentialStore.getLegacyByKind(context, entry.kind).isNotBlank())
 
     fun effectiveChain(context: Context): ProviderChain = ProviderChainRuntime.effectiveChainForCleanup(
-        ProviderChainStore.load(context), CloudFeatureToggle.cleanupEnabled(context), DictationModeToggle.allowLocalFallback(context),
+        LocalCleanupProvider.cleanupChain(context), CloudFeatureToggle.cleanupEnabled(context), allowLocalFallback = false,
     )
 
     /** Result of applying the one-time on-device-speech consent gate to a non-translation cleanup chain. */
@@ -151,10 +151,10 @@ internal object KeyboardTranslationReadiness {
     fun effectiveCleanupChain(context: Context): CleanupChainResolution {
         val p = prefs(context)
         return effectiveCleanupChain(
-            chain = ProviderChainStore.load(context),
+            chain = LocalCleanupProvider.cleanupChain(context),
             useLocal = p.getBoolean("use_local", true),
             cloudCleanupEnabled = CloudFeatureToggle.cleanupEnabled(context),
-            allowLocalFallback = DictationModeToggle.allowLocalFallback(context),
+            allowLocalFallback = false,
             hasConsented = p.getBoolean(KEY_CONSENT, false),
             hasCredential = { hasCredential(context, it) },
         )

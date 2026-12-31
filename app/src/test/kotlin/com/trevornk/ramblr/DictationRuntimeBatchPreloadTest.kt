@@ -106,6 +106,7 @@ class DictationRuntimeBatchPreloadTest {
                 createLocal = { _, _ -> allocateWithoutConstructor(LocalTranscriber::class.java).also { localCreated += it } },
                 releaseLocal = { localReleased += it },
                 decodeLocal = { t, _, _ -> decoded += t; "on-device transcript" },
+                decodeFile = { t, _ -> decoded += t; "on-device transcript" },
                 runOffMain = runOffMain,
             ),
             engineFactory = { cacheDir, stateMachine -> FakeEngine(cacheDir, stateMachine).also { engines += it } },

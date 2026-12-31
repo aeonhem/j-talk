@@ -118,8 +118,8 @@ class OnboardingGuidedExampleUiTest {
         }
     }
 
-    @Test fun cancelingLicenseAndSkippingDownloadPreservesConfiguration() {
-        val model = MODEL_CATALOG.first { !it.license.isFree }
+    @Test fun skippingTinyAsrDownloadPreservesConfiguration() {
+        val model = MODEL_CATALOG.first()
         prefs.edit().putString("model_name", model.archive).commit()
         Robolectric.buildActivity(MainActivity::class.java).setup().use {
             // Exercise the real dialog and consent callbacks without changing system host settings.
@@ -130,10 +130,6 @@ class OnboardingGuidedExampleUiTest {
             }
             val choices = dialog()
             val before = prefs.all.toMap()
-            choices.tap("Download ${model.name}")
-            assertTrue(dialog().hasText("uses a non-free license"))
-            dialog().getButton(AlertDialog.BUTTON_NEGATIVE).performClick()
-            shadowOf(Looper.getMainLooper()).idle()
             assertTrue(choices.isShowing)
             assertEquals(before, prefs.all)
             choices.tap("Continue without downloading")
@@ -146,18 +142,18 @@ class OnboardingGuidedExampleUiTest {
         }
     }
 
-    @Test fun directSetupReportsParakeetWithIncompleteFilesAsUnready() {
-        val parakeet = OnboardingGuidedExample.recommendedModel()
-        val incomplete = ModelDownloader.modelDir(app, parakeet).apply { mkdirs() }
+    @Test fun directSetupReportsTinyAsrWithIncompleteFilesAsUnready() {
+        val pack = OnboardingGuidedExample.recommendedModel()
+        val incomplete = ModelDownloader.modelDir(app, pack).apply { mkdirs() }
         ModelDownloader.completeMarker(incomplete).createNewFile()
-        prefs.edit().putBoolean("use_local", true).putString("model_name", parakeet.archive).commit()
+        prefs.edit().putBoolean("use_local", true).putString("model_name", pack.archive).commit()
 
         Robolectric.buildActivity(MainActivity::class.java).setup().use { controller ->
             dialog().dismiss()
             ReflectionHelpers.callInstanceMethod<Unit>(controller.get(), "showOnboardingModeStep")
             val setup = dialog()
-            assertTrue(setup.hasText(parakeet.name))
-            assertFalse(setup.hasText("${parakeet.name} is installed."))
+            assertTrue(setup.hasText(pack.name))
+            assertFalse(setup.hasText("${pack.name} is installed."))
             assertTrue(setup.hasText("missing required files"))
             setup.tap("Continue without downloading")
             assertTrue(dialog().hasText("Your selected on-device model is unavailable"))
@@ -169,12 +165,10 @@ class OnboardingGuidedExampleUiTest {
         }
     }
 
-    @Test fun parakeetNeedsItsJoinerBeforeTheGuidedSampleIsOffered() {
+    @Test fun tinyAsrNeedsItsVadBeforeTheGuidedSampleIsOffered() {
         val model = OnboardingGuidedExample.recommendedModel()
         val dir = ModelDownloader.modelDir(app, model).apply { mkdirs() }
-        for (name in listOf("tokens.txt", "encoder.int8.onnx", "decoder.int8.onnx")) {
-            File(dir, name).createNewFile()
-        }
+        File(dir, "en-es-it-pt.tzf").writeText("fixture")
         assertEquals(LocalTranscriber.ModelFiles.MISSING, LocalTranscriber.modelFiles(app, model))
         ModelDownloader.completeMarker(dir).createNewFile()
         assertEquals(LocalTranscriber.ModelFiles.INCOMPLETE, LocalTranscriber.modelFiles(app, model))
@@ -182,17 +176,14 @@ class OnboardingGuidedExampleUiTest {
             assertTrue(it.hasText("Heard (simulated)"))
             assertFalse(it.hasText("Record local sample"))
         }
-        File(dir, "joiner.int8.onnx").createNewFile()
+        File(dir, "silero_vad.onnx").writeText("fixture")
         assertEquals(LocalTranscriber.ModelFiles.READY, LocalTranscriber.modelFiles(app, model))
         withMicExample { it.assertSampleUses(model) }
     }
 
-    @Test fun parakeet110mUsesItsSingleCtcGraphForTheGuidedSample() {
-        val model = MODEL_CATALOG.first { it.archive == "sherpa-onnx-nemo-parakeet_tdt_ctc_110m-en-36000-int8" }
-        val dir = ModelDownloader.modelDir(app, model).apply { mkdirs() }
-        for (name in listOf(".complete", "tokens.txt", "model.int8.onnx")) {
-            File(dir, name).createNewFile()
-        }
+    @Test fun alternatePackUsesItsOwnTzfForTheGuidedSample() {
+        val model = MODEL_CATALOG.last()
+        installSampleModel(model)
         prefs.edit().putString("model_name", model.archive).commit()
         assertEquals(LocalTranscriber.ModelFiles.READY, LocalTranscriber.modelFiles(app, model))
         withMicExample { it.assertSampleUses(model) }
@@ -249,7 +240,7 @@ class OnboardingGuidedExampleUiTest {
     @Test fun customAndNonAsrInstallsLeaveOnlySimulatedExample() {
         val custom = OnboardingGuidedExample.recommendedModel().copy(archive = "custom-asr")
         installSampleModel(custom)
-        installSampleModel(STREAMING_MODEL)
+        installSampleModel(SILERO_VAD_MODEL)
         prefs.edit().putString("model_name", custom.archive).commit()
         withMicExample {
             assertFalse(it.hasText("Record local sample"))
@@ -260,8 +251,8 @@ class OnboardingGuidedExampleUiTest {
     private fun installSampleModel(model: Model) {
         val dir = ModelDownloader.modelDir(app, model).apply { mkdirs() }
         ModelDownloader.completeMarker(dir).createNewFile()
-        for (name in listOf("tokens.txt", "encoder.int8.onnx", "decoder.int8.onnx", "joiner.int8.onnx")) {
-            File(dir, name).createNewFile()
+        for (pin in model.files.orEmpty()) {
+            File(dir, pin.path.removeSuffix(".gz")).writeText("fixture")
         }
     }
 

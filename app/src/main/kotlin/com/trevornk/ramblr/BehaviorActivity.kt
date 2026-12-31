@@ -7,8 +7,6 @@ import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
-import androidx.work.WorkInfo
-import androidx.work.WorkManager
 import com.google.android.material.materialswitch.MaterialSwitch
 
 /**
@@ -42,14 +40,6 @@ class BehaviorActivity : BaseSettingsActivity() {
     private lateinit var hapticsStrengthRow: LinearLayout
     private lateinit var hapticsLengthRow: LinearLayout
     private lateinit var silenceAutoStopThresholdRow: LinearLayout
-    /** Latest WorkManager state for the on-demand Silero VAD model download (#108), used to avoid
-     *  double-enqueuing while one is already pending/running. */
-    private var silenceAutoStopVadDownloadState: WorkInfo.State? = null
-    /** True from the moment the user turns the toggle on with no model installed yet, until the
-     *  triggered download resolves (success or failure) -- see [onSilenceAutoStopToggled]. Lets
-     *  [onSilenceAutoStopVadWorkInfos] tell "a download this toggle triggered just finished" apart
-     *  from an unrelated download (or one already in flight before this screen opened). */
-    private var silenceAutoStopPendingEnable = false
     private lateinit var vocabularyRowSub: TextView
     private lateinit var snippetsRowSub: TextView
     private lateinit var vocabSuggestionsSwitch: MaterialSwitch
@@ -134,8 +124,8 @@ class BehaviorActivity : BaseSettingsActivity() {
             isClickable = false
         }
         place(Section.PRIVACY, 20, settingsRow(
-            "Let automation apps turn Ramblr off",
-            "Lets Tasker or MacroDroid switch Ramblr off. Any app on your phone could use it, " +
+            "Let automation apps turn J-Talk off",
+            "Lets Tasker or MacroDroid switch J-Talk off. Any app on your phone could use it, " +
                 "so leave this off unless you need it",
             automationOffHookSwitch,
             details = "Adds a broadcast that switches the accessibility service off, more reliable " +
@@ -168,7 +158,7 @@ class BehaviorActivity : BaseSettingsActivity() {
         // control sits on one screen. In system-controls mode this is the ONLY off switch that
         // exists anywhere, because the OS hides the master toggle on Ramblr's own Accessibility
         // page for INVISIBLE_TOGGLE services -- so it must stay easy to find.
-        val serviceOffRow = settingsRow("Turn Ramblr off", "Checking...") {
+        val serviceOffRow = settingsRow("Turn J-Talk off", "Checking...") {
             ServiceOffFlow.onRowTapped(this) { refresh() }
         }
         serviceOffRowSub = serviceOffRow.findViewWithTag("subtitle")
@@ -396,7 +386,6 @@ class BehaviorActivity : BaseSettingsActivity() {
             addView(root)
         })
 
-        observeSilenceAutoStopVadDownload()
         refresh()
     }
 
@@ -538,12 +527,12 @@ class BehaviorActivity : BaseSettingsActivity() {
         android.app.AlertDialog.Builder(this)
             .setTitle("Automation off-hook enabled")
             .setMessage(
-                "Ramblr now responds to this broadcast by turning its accessibility service " +
+                "J-Talk now responds to this broadcast by turning its accessibility service " +
                     "off:\n\n$offCommand\n\nIn MacroDroid or Tasker, use a \u201CShell\u201D / \u201CRun " +
                     "command\u201D action with that line -- it runs as an ordinary same-user " +
                     "command, no ADB or root needed.\n\nThe broadcast reports back a result " +
                     "code if your automation tool captures one: 0 means the off-hook toggle is " +
-                    "off (nothing happened), 1 means Ramblr's service was live and disableSelf " +
+                    "off (nothing happened), 1 means J-Talk's service was live and disableSelf " +
                     "was requested, 2 means the toggle is on but no live service was found to " +
                     "disable.\n\n" +
                     "CHECKING RAMBLR'S STATUS\n\nThis companion broadcast reports status without " +
@@ -555,10 +544,10 @@ class BehaviorActivity : BaseSettingsActivity() {
                     "so that stays your automation tool's own \u201CAccessibility Service " +
                     "\u2192 Enable\u201D action, or Android's Accessibility settings.\n\nWhere you " +
                     "control a shell that already holds WRITE_SECURE_SETTINGS itself (an adb " +
-                    "shell granted it, or root), this command re-adds Ramblr directly:\n\n" +
+                    "shell granted it, or root), this command re-adds J-Talk directly:\n\n" +
                     "$enableCommand\n\nIt is written for user $hostingUserId and " +
                     "$enableComponent as of now -- copy it again if the mode or hosting user " +
-                    "changes. Granting that permission to Ramblr does NOT give it to an " +
+                    "changes. Granting that permission to J-Talk does NOT give it to an " +
                     "automation tool's shell action; whether a given shell action can run this " +
                     "depends on what that action executes as, and it fails with a permission " +
                     "error anywhere that authority is missing. It preserves other apps' " +
@@ -595,9 +584,9 @@ class BehaviorActivity : BaseSettingsActivity() {
             .setTitle("Copy which command?")
             .setItems(choices) { _, which ->
                 when (which) {
-                    0 -> copyToClipboard("Ramblr off-hook", offCommand)
-                    1 -> copyToClipboard("Ramblr status check", diagnosticCommand)
-                    else -> copyToClipboard("Ramblr re-enable (privileged)", enableCommand)
+                    0 -> copyToClipboard("J-Talk off-hook", offCommand)
+                    1 -> copyToClipboard("J-Talk status check", diagnosticCommand)
+                    else -> copyToClipboard("J-Talk re-enable (privileged)", enableCommand)
                 }
             }
             .setNegativeButton("Cancel", null)
@@ -662,8 +651,8 @@ class BehaviorActivity : BaseSettingsActivity() {
     private fun exclusionListSummary(): String {
         val count = PerAppExclusionStore.exclusions(this).size
         val countText = if (count == 0) "No apps excluded" else "$count app${if (count == 1) "" else "s"} excluded"
-        return "$countText. Ramblr won't record or insert text there. Not a full off switch: " +
-            "use \"Turn Ramblr off\" for that"
+        return "$countText. J-Talk won't record or insert text there. Not a full off switch: " +
+            "use \"Turn J-Talk off\" for that"
     }
 
     // --- Auto-hide delay (Feature A follow-up) ---
@@ -782,13 +771,6 @@ class BehaviorActivity : BaseSettingsActivity() {
         if (!SilenceAutoStopToggle.isEnabled(this)) {
             return "Off. Stops recording automatically after a pause in speech"
         }
-        if (ModelDownloader.vadModelFile(this, SILERO_VAD_MODEL) == null) {
-            return if (ModelDownloadWorker.isInFlight(silenceAutoStopVadDownloadState)) {
-                "Downloading silence-detection model…"
-            } else {
-                "Will activate once the silence-detection model finishes downloading"
-            }
-        }
         return "On. Stops after ${SilenceAutoStopThreshold.formatSeconds(SilenceAutoStopThreshold.decisecondsOrDefault(this))} of silence"
     }
 
@@ -803,79 +785,9 @@ class BehaviorActivity : BaseSettingsActivity() {
         return "Auto-stop after ${SilenceAutoStopThreshold.formatSeconds(deciseconds)} of silence"
     }
 
-    /**
-     * Turning ON with no VAD model installed yet triggers the on-demand download (mirroring
-     * [CleanupActivity.onCleanupModelAction]'s enqueue pattern) but does NOT flip the toggle
-     * true yet -- [SilenceAutoStopToggle] is only set once the model actually finishes
-     * downloading, in [onSilenceAutoStopVadWorkInfos]. This is a deliberate choice over silently
-     * claiming the feature is on: [WhisperAccessibilityService.startRecording] already checks
-     * both the toggle AND [ModelDownloader.vadModelFile] before activating VAD, so leaving the
-     * toggle off during the download is the only way the switch's visual state never lies about
-     * whether the feature would actually engage on the next recording. The row subtitle
-     * ([silenceAutoStopSummary]) tells the user a download is in progress in the meantime.
-     *
-     * Turning OFF is always immediate -- there's no download or async step to wait on.
-     */
     private fun onSilenceAutoStopToggled(newVal: Boolean) {
-        if (!newVal) {
-            SilenceAutoStopToggle.setEnabled(this, false)
-            silenceAutoStopPendingEnable = false
-            refresh()
-            return
-        }
-        if (ModelDownloader.vadModelFile(this, SILERO_VAD_MODEL) != null) {
-            // Already installed (e.g. a previous enable/disable cycle, or downloaded via another
-            // path) -- no download needed, flip on immediately.
-            SilenceAutoStopToggle.setEnabled(this, true)
-            silenceAutoStopPendingEnable = false
-            refresh()
-            return
-        }
-        silenceAutoStopPendingEnable = true
-        if (!ModelDownloadWorker.isInFlight(silenceAutoStopVadDownloadState)) {
-            ModelDownloadWorker.enqueue(this, SILERO_VAD_MODEL)
-        }
-        toast("Downloading silence-detection model…")
+        SilenceAutoStopToggle.setEnabled(this, newVal)
         refresh()
-    }
-
-    private fun observeSilenceAutoStopVadDownload() {
-        WorkManager.getInstance(this)
-            .getWorkInfosForUniqueWorkLiveData(ModelDownloadWorker.workName(SILERO_VAD_MODEL.archive))
-            .observe(this) { infos -> onSilenceAutoStopVadWorkInfos(infos) }
-    }
-
-    private fun onSilenceAutoStopVadWorkInfos(infos: List<WorkInfo>) {
-        val info = infos.firstOrNull { !it.state.isFinished } ?: infos.firstOrNull()
-        silenceAutoStopVadDownloadState = info?.state
-        if (silenceAutoStopPendingEnable && info != null) {
-            when (info.state) {
-                WorkInfo.State.SUCCEEDED -> {
-                    silenceAutoStopPendingEnable = false
-                    // Re-check the file, not just the WorkInfo state: SUCCEEDED confirms the
-                    // worker returned success, but reading the real installed-file state keeps
-                    // this in lockstep with exactly what startRecording() itself checks.
-                    if (ModelDownloader.vadModelFile(this, SILERO_VAD_MODEL) != null) {
-                        SilenceAutoStopToggle.setEnabled(this, true)
-                        toast("Silence detection ready")
-                    } else {
-                        toast("Silence-detection model download finished but the file is missing — try again")
-                    }
-                    refresh()
-                }
-                WorkInfo.State.FAILED, WorkInfo.State.CANCELLED -> {
-                    // Never claim the feature is on when the model isn't there (see this
-                    // function's kdoc): the toggle was never set true, so there's nothing to
-                    // revert -- just tell the user it didn't work.
-                    silenceAutoStopPendingEnable = false
-                    toast("Silence-detection model download failed — auto-stop stays off")
-                    refresh()
-                }
-                else -> {}
-            }
-        } else if (info == null || info.state.isFinished) {
-            refresh()
-        }
     }
 
     private fun promptSilenceAutoStopThreshold() {

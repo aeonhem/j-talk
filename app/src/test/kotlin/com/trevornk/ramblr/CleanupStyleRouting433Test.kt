@@ -80,7 +80,7 @@ class CleanupStyleRouting433Test {
     private val genericLocalPrompt: String = LocalCleanupProvider.systemPromptFor(LOCAL_CLEANUP_MODEL)
 
     private val fineTunedModel: Model by lazy {
-        LOCAL_CLEANUP_MODEL_CATALOG.first { it.localSystemPrompt != null }
+        cleanupFixtures.first { it.localSystemPrompt != null }
     }
 
     private val fineTunedLocalPrompt: String by lazy {

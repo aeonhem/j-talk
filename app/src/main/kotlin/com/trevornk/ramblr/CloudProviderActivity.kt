@@ -947,9 +947,9 @@ class CloudProviderActivity : BaseSettingsActivity() {
             if (!consentGranted) {
                 return when (plan) {
                     is SelectionVoiceCloudPlan.Ready ->
-                        "Off — Ramblr will ask before sending selected text to ${CleanupDestination.consentHostsSummary(plan.chain)}"
+                        "Off — J-Talk will ask before sending selected text to ${CleanupDestination.consentHostsSummary(plan.chain)}"
                     is SelectionVoiceCloudPlan.Unavailable ->
-                        "Off — Ramblr will ask before sending selected text to your cloud providers"
+                        "Off — J-Talk will ask before sending selected text to your cloud providers"
                 }
             }
             return when (plan) {

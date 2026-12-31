@@ -3076,7 +3076,7 @@ open class WhisperAccessibilityService : AccessibilityService() {
                     )
                 }
                 StyleMenuRow.OpenSettings -> container.addView(
-                    styleMenuRow(icon = null, title = "Open Ramblr Settings", subtitle = "Full settings, models, history") {
+                    styleMenuRow(icon = null, title = "Open J-Talk Settings", subtitle = "Full settings, models, history") {
                         onStyleMenuOpenSettingsTapped()
                     }
                 )
@@ -3343,7 +3343,7 @@ open class WhisperAccessibilityService : AccessibilityService() {
         val result = CleanupStyleMenu.toggleCleanup(this)
         dismissStyleMenu()
         when (result) {
-            CleanupStyleMenu.ToggleResult.NEEDS_SETTINGS -> toast("Enable cleanup once in Ramblr settings first")
+            CleanupStyleMenu.ToggleResult.NEEDS_SETTINGS -> toast("Enable cleanup once in J-Talk settings first")
             CleanupStyleMenu.ToggleResult.TURNED_ON -> showFeedback("Cleanup on", durationMs = 1200)
             CleanupStyleMenu.ToggleResult.TURNED_OFF -> showFeedback("Cleanup off", durationMs = 1200)
         }
@@ -3379,7 +3379,7 @@ open class WhisperAccessibilityService : AccessibilityService() {
         val enabling = !isLivePreviewOn(prefs().getBoolean("streaming_preview_enabled", false), modelInstalled, cloudLive)
         if (enabling && !canEnableLivePreview(modelInstalled, cloudLive)) {
             dismissStyleMenu()
-            toast("Download the streaming model or turn on Cloud Live in Ramblr settings first")
+            toast("Download the streaming model or turn on Cloud Live in J-Talk settings first")
             return
         }
         prefs().edit().putBoolean("streaming_preview_enabled", enabling).apply()
@@ -3482,7 +3482,7 @@ open class WhisperAccessibilityService : AccessibilityService() {
                 PerAppExclusionStore.isExcluded(this, currentForegroundPackageName()),
             )
         ) {
-            toast("Ramblr is excluded in this app — see Settings > Privacy")
+            toast("J-Talk is excluded in this app — see Settings > Privacy")
             return
         }
         // Every start path (ring tap, QS tile, accessibility button/shortcut) ends here. Like the
@@ -3519,7 +3519,7 @@ open class WhisperAccessibilityService : AccessibilityService() {
                 asStart, PerAppExclusionStore.isExcluded(this, currentForegroundPackageName()),
             )
         ) {
-            toast("Ramblr is excluded in this app — see Settings > Privacy")
+            toast("J-Talk is excluded in this app — see Settings > Privacy")
             return
         }
         if (PasswordFieldGuard.shouldRefuseRecordingStart(asStart, focusedInputIsPassword())) {
@@ -4177,7 +4177,7 @@ open class WhisperAccessibilityService : AccessibilityService() {
             updatePendingInjection(InjectMethod.NONE, text, rawText ?: text, null, null, null, historyTimestamp)
             fallbackClipboardText = null
             showFeedback(
-                "Ramblr is excluded in this app — nothing inserted or copied",
+                "J-Talk is excluded in this app — nothing inserted or copied",
                 FALLBACK_FEEDBACK_DURATION_MS,
                 touchable = false,
                 isFallback = true,

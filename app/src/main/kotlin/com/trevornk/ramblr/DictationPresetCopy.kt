@@ -58,9 +58,9 @@ internal object DictationPresetCopy {
 
     fun reasonLabel(reason: PresetReason): String = when (reason) {
         PresetReason.PRIVATE_EGRESS_UNPROVEN ->
-            "Ramblr has yet to verify on-device-only behavior across audio, cleanup, retries, translation, and diagnostics."
+            "J-Talk has yet to verify on-device-only behavior across audio, cleanup, retries, translation, and diagnostics."
         PresetReason.LOCAL_CLEANUP_USES_FIXED_PROMPT ->
-            "On-device cleanup uses a fixed prompt and cannot apply the Structured style."
+            "The Structured style requires cloud cleanup."
         PresetReason.LOCAL_MODEL_MISSING ->
             "Install or select an on-device model in Speech recognition."
         PresetReason.LOCAL_MODEL_DOWNLOADING ->

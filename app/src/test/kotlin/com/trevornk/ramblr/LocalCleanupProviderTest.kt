@@ -89,7 +89,7 @@ class LocalCleanupProviderTest {
     @Test fun `a fine-tuned model's exact training prompt is passed through byte for byte`() {
         // mumble-cleanup-2stage must receive its exact training prompt; it declares no
         // placeholder, so the interpolation has to be a no-op for it.
-        val model = LOCAL_CLEANUP_MODEL_CATALOG.first { it.localSystemPrompt != null }
+        val model = cleanupFixtures.first { it.localSystemPrompt != null }
         assertEquals(
             model.localSystemPrompt,
             LocalCleanupProvider.systemPromptFor(model),
@@ -98,7 +98,7 @@ class LocalCleanupProviderTest {
 
     @Test fun `no catalog model can send an uninterpolated placeholder to the local engine`() {
         // Guards every current and future catalog entry, not just the two we know about.
-        LOCAL_CLEANUP_MODEL_CATALOG.forEach { model ->
+        cleanupFixtures.forEach { model ->
             assertFalse(
                 "${model.archive} would send a literal placeholder to the local model",
                 LocalCleanupProvider.systemPromptFor(model)
@@ -110,7 +110,7 @@ class LocalCleanupProviderTest {
     @Test fun `no catalog model leaks vocabulary terms into its local prompt (#182)`() {
         // The catalog-wide form of the #182 guard: a future entry that ships a prompt with a
         // placeholder must still not receive the user's terms.
-        LOCAL_CLEANUP_MODEL_CATALOG.forEach { model ->
+        cleanupFixtures.forEach { model ->
             assertFalse(
                 "${model.archive} would send vocabulary terms to a local model (#182)",
                 LocalCleanupProvider.systemPromptFor(model).contains("Watch for these project names"),

@@ -98,7 +98,7 @@ class SpeechSegmenter(
 
         /**
          * Rolling history capacity. A segment can be up to
-         * [SherpaVadHandle.MAX_SPEECH_DURATION_SECONDS] (15s) long and is only emitted after the
+         * the external segment limit (15s) long and is only emitted after the
          * trailing silence that closes it, so by emission time its *start* can lie well over 15s
          * behind the newest fed sample; 20s covers that plus comfortable margin for the closing
          * silence. At 16kHz that is 320k floats, ~1.25MB -- negligible next to the ~2GB
@@ -106,7 +106,7 @@ class SpeechSegmenter(
          * history is an acceptable cost here at all.
          */
         const val HISTORY_CAPACITY_SAMPLES =
-            (SherpaVadHandle.MAX_SPEECH_DURATION_SECONDS.toInt() + 5) * ASSUMED_SAMPLE_RATE
+            (15 + 5) * ASSUMED_SAMPLE_RATE
     }
 
     /** Samples left over from a chunk that wasn't an exact multiple of [windowSize], carried into

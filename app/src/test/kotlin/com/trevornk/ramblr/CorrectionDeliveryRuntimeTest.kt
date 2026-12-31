@@ -317,10 +317,6 @@ class CorrectionDeliveryRuntimeTest {
         PostProcessingToggle.setEnabled(app, true)
         CloudFeatureToggle.setCleanupEnabled(app, false)
         ProviderChainStore.save(app, ProviderChain(listOf(ProviderChainEntry(ProviderKind.LOCAL, "test-cleanup"))))
-        // A marker suppresses VAD provisioning; an absent VAD file skips native VAD initialization.
-        val vadDir = ModelDownloader.modelDir(app, SILERO_VAD_MODEL).apply { mkdirs() }
-        ModelDownloader.completeMarker(vadDir).createNewFile()
-
         val raw = "ram bler runs kubernetis at eight thirty"
         lateinit var engine: FakeRecordingEngine
         val runtime = DictationRuntime(
@@ -329,6 +325,7 @@ class CorrectionDeliveryRuntimeTest {
                 createLocal = { _, _ -> fakeLocalTranscriber() },
                 releaseLocal = {},
                 decodeLocal = { _, _, _ -> raw },
+                decodeFile = { _, _ -> raw },
                 runOffMain = { it() },
             ),
             engineFactory = { cache, state -> FakeRecordingEngine(cache, state).also { engine = it } },

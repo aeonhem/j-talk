@@ -49,8 +49,8 @@ class LivePreviewActivity : BaseSettingsActivity() {
         root.addView(header)
 
         root.addView(TextView(this).apply {
-            text = "Shows live partial text in the focused field as you speak, from a separate " +
-                "on-device streaming model or from Cloud Live transcription. The final text (after you tap to stop) still comes " +
+            text = "Shows live partial text in the focused field as you speak, from a shared " +
+                "TinyASR language pack or from Cloud Live transcription. The final text (after you tap to stop) still comes " +
                 "from your regular transcription + cleanup settings — this only changes " +
                 "what's shown while recording."
             textSize = 14f
@@ -128,16 +128,12 @@ class LivePreviewActivity : BaseSettingsActivity() {
             setTextColor(attrColor(com.google.android.material.R.attr.colorPrimary))
             setOnClickListener { onStreamingModelAction(model) }
         }
-        val deleteBtn = MaterialButton(this, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
-            text = "🗑"
-            textSize = 16f
-            setOnClickListener { confirmDeleteStreamingModel(model) }
-        }
+        // Shared packs are removed from Transcription, which also updates the batch selection.
+        val deleteBtn = MaterialButton(this)
         val rightContainer = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             addView(dlBtn)
-            addView(deleteBtn)
             addView(radio)
         }
         val progress = LinearProgressIndicator(this).apply {
@@ -173,32 +169,6 @@ class LivePreviewActivity : BaseSettingsActivity() {
         prefs().edit().putString(KEY_STREAMING_MODEL_NAME, archive).apply()
         WhisperAccessibilityService.instance?.reloadStreamingModel()
         refreshAllStreamingRows(); refresh()
-    }
-
-    private fun confirmDeleteStreamingModel(model: Model) {
-        val isActive = selectedStreamingModel().archive == model.archive
-        val activeNote = if (isActive) " This turns off streaming live preview until you pick another downloaded model." else ""
-        android.app.AlertDialog.Builder(this)
-            .setTitle("Delete ${model.name}?")
-            .setMessage(if (ModelDownloader.isInstalled(this, model)) {
-                "This frees ${model.sizeMb} MB of storage.$activeNote You can download it again later."
-            } else {
-                "This removes the downloaded files for ${model.name}. You can start a new download later."
-            })
-            .setPositiveButton("Delete") { _, _ -> deleteStreamingModel(model) }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun deleteStreamingModel(model: Model) {
-        ModelDownloadWorker.remove(this, model) { result ->
-            if (result.isSuccess) {
-                WhisperAccessibilityService.instance?.reloadStreamingModel()
-            }
-            if (isFinishing || isDestroyed) return@remove
-            toast(if (result.isSuccess) "${model.name} deleted" else "Couldn't delete ${model.name}")
-            refreshAllStreamingRows(); refresh()
-        }
     }
 
     private fun observeStreamingDownload(model: Model) {
@@ -268,9 +238,6 @@ class LivePreviewActivity : BaseSettingsActivity() {
         views.radio.isChecked = active
         views.radio.visibility = if (installed) View.VISIBLE else View.GONE
         views.dlBtn.visibility = if (installed) View.GONE else View.VISIBLE
-        views.deleteBtn.visibility =
-            if (installed || ModelDownloader.hasCompanionStage(this, model)) View.VISIBLE else View.GONE
-
         if (views.progress.visibility == View.GONE) {
             views.subtitle.text = "${model.quality} · ${model.sizeMb} MB"
         }
