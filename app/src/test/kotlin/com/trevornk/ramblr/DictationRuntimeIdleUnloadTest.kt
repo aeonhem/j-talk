@@ -95,6 +95,8 @@ class DictationRuntimeIdleUnloadTest {
         val streamingDir = ModelDownloader.modelDir(app, STREAMING_MODEL)
         streamingDir.mkdirs()
         ModelDownloader.completeMarker(streamingDir).writeText("ok")
+        TinyAsrModel.asrFile(streamingDir).writeText("fixture")
+        File(streamingDir, "silero_vad.onnx").writeText("fixture")
 
         val hooks = TranscriberHooks(
             createLocal = { _, _ -> allocateWithoutConstructor(LocalTranscriber::class.java).also { localCreated += it } },

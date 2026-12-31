@@ -63,7 +63,7 @@ class OnboardingGuidedExampleUiTest {
             assertTrue(preview.hasText("Inserted into the preview (simulated)"))
             assertTrue(preview.hasText("Floating button. In a text field"))
             preview.views().filterIsInstance<RadioButton>().first { it.text == "Voice keyboard" }.performClick()
-            assertTrue(preview.hasText("Ramblr Voice keyboard. In a text field"))
+            assertTrue(preview.hasText("J-Talk Voice keyboard. In a text field"))
             assertFalse(preview.hasText("Floating button. In a text field"))
             assertFalse(preview.hasText("Record local sample"))
             assertEquals(before, prefs.all)
@@ -104,7 +104,7 @@ class OnboardingGuidedExampleUiTest {
     @Test fun eachHostChoiceOpensItsOwnSetup() {
         shadowOf(app).grantPermissions(Manifest.permission.RECORD_AUDIO)
         for ((button, expected) in listOf(
-            "Set up voice keyboard" to "Enable Ramblr Voice",
+            "Set up voice keyboard" to "Enable J-Talk Voice",
             "Set up floating button" to "Turn on Accessibility",
         )) {
             Robolectric.buildActivity(MainActivity::class.java).setup().use {

@@ -4,7 +4,12 @@ import android.content.Context
 import java.io.File
 
 internal object TinyAsrNative {
-    init { System.loadLibrary("tinyasr_jni") }
+    internal val nativeLoaded: Boolean = try {
+        System.loadLibrary("tinyasr_jni")
+        true
+    } catch (_: UnsatisfiedLinkError) {
+        false
+    }
 
     const val CHUNK = 4096
     external fun load(asr: ByteArray, vad: ByteArray, threads: Int): Long
@@ -40,7 +45,7 @@ internal class TinyAsrModel private constructor(private val ctx: Context, privat
 
     companion object {
         fun load(ctx: Context, asr: File, vad: File, threads: Int): TinyAsrModel? {
-            if (!asr.isFile || !vad.isFile) return null
+            if (!asr.isFile || !vad.isFile || !TinyAsrNative.nativeLoaded) return null
             val handle = TinyAsrNative.load(asr.absolutePath.cString(), vad.absolutePath.cString(), threads)
             if (handle == 0L) return null
             return TinyAsrModel(ctx.applicationContext, handle)

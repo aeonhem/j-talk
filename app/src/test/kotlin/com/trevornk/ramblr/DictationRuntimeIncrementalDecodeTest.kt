@@ -266,9 +266,11 @@ class DictationRuntimeIncrementalDecodeTest {
         return lines.map { JSONObject(it) }
     }
 
-    private fun installLocalModel(name: String = "fake-local-model") {
+    private fun installLocalModel(name: String = MODEL_CATALOG.first().archive) {
         val dir = File(app.filesDir, "models/$name").apply { mkdirs() }
         ModelDownloader.completeMarker(dir).writeText("")
+        TinyAsrModel.asrFile(dir).writeText("fixture")
+        File(dir, "silero_vad.onnx").writeText("fixture")
     }
 
     private fun installVadModel() {
@@ -280,6 +282,8 @@ class DictationRuntimeIncrementalDecodeTest {
     private fun installStreamingModel() {
         val dir = ModelDownloader.modelDir(app, STREAMING_MODEL).apply { mkdirs() }
         ModelDownloader.completeMarker(dir).writeText("")
+        TinyAsrModel.asrFile(dir).writeText("fixture")
+        File(dir, "silero_vad.onnx").writeText("fixture")
     }
 
     private fun pcmBytes(sampleCount: Int): ByteArray {
@@ -1366,6 +1370,10 @@ class DictationRuntimeIncrementalDecodeTest {
             createLocal = { _, _ -> allocateWithoutConstructor(LocalTranscriber::class.java) },
             releaseLocal = {},
             decodeLocal = { _, _, _ ->
+                android.os.SystemClock.sleep(25)
+                "unsegmented fallback ok"
+            },
+            decodeFile = { _, _ ->
                 android.os.SystemClock.sleep(25)
                 "unsegmented fallback ok"
             },

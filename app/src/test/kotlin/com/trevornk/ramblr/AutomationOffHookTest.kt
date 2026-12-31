@@ -155,7 +155,7 @@ class AutomationOffHookTest {
         val command = automationOffHookCommand("com.trevornk.ramblr", userId = 10)
         assertEquals(
             "am broadcast -a com.trevornk.ramblr.action.TURN_OFF " +
-                "-n com.trevornk.ramblr/.AutomationOffReceiver --user 10",
+                "-n com.trevornk.ramblr/com.trevornk.ramblr.AutomationOffReceiver --user 10",
             command,
         )
     }
@@ -196,7 +196,7 @@ class AutomationOffHookTest {
         val command = automationDiagnosticCommand("com.trevornk.ramblr", userId = 0)
         assertEquals(
             "am broadcast -a com.trevornk.ramblr.action.DIAGNOSTIC " +
-                "-n com.trevornk.ramblr/.AutomationOffReceiver --user 0",
+                "-n com.trevornk.ramblr/com.trevornk.ramblr.AutomationOffReceiver --user 0",
             command,
         )
     }
@@ -216,7 +216,7 @@ class AutomationOffHookTest {
         // action-only command would silently do nothing -- indistinguishable from the feature
         // being broken.
         assertTrue(automationDiagnosticCommand("com.trevornk.ramblr", userId = 0)
-            .contains("-n com.trevornk.ramblr/.AutomationOffReceiver"))
+            .contains("-n com.trevornk.ramblr/com.trevornk.ramblr.AutomationOffReceiver"))
     }
 
     @Test

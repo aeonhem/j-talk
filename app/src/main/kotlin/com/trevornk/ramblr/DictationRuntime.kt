@@ -2077,6 +2077,7 @@ class DictationRuntime internal constructor(
                                 }
                             } else {
                                 fallbackSegmentCount = 1
+                                timing?.addLocalDuration(LocalTimingStage.PCM_READ, 0L)
                                 timing.measureLocal(LocalTimingStage.DECODE) {
                                     transcriberHooks.decodeFile(transcriber, file)
                                 }

@@ -17,55 +17,12 @@ UPDATER_DESCRIPTORS = (
     "Lcom/trevornk/ramblr/SelfUpdateSettingsActivity;",
 )
 JNI_SURFACES = {
-    "Lcom/k2fsa/sherpa/onnx/OfflineRecognizer;": (
-        "delete", "createStream", "createStreamWithHotwords", "setConfig",
-        "newFromAsset", "newFromFile", "decode", "getResult", "prependAdspLibraryPath",
-    ),
-    "Lcom/k2fsa/sherpa/onnx/OfflineStream;": (
-        "delete", "acceptWaveform", "setOption", "getOption",
-    ),
-    "Lcom/k2fsa/sherpa/onnx/OnlineRecognizer;": (
-        "delete", "newFromAsset", "newFromFile", "createStream", "reset", "decode",
-        "isEndpoint", "isReady", "getResult", "prependAdspLibraryPath",
-    ),
-    "Lcom/k2fsa/sherpa/onnx/OnlineStream;": (
-        "delete", "acceptWaveform", "inputFinished", "setOption", "getOption",
-    ),
-    "Lcom/k2fsa/sherpa/onnx/Vad;": (
-        "delete", "newFromAsset", "newFromFile", "acceptWaveform", "compute", "empty",
-        "pop", "clear", "front", "isSpeechDetected", "reset", "flush",
-    ),
-    "Lcom/trevornk/ramblr/LlamaCppInference;": (
-        "loadModel", "addChatMessage", "setInferenceBudgetMs", "startCompletion",
-        "completionLoop", "stopCompletion", "close",
+    "Lcom/trevornk/ramblr/TinyAsrNative;": (
+        "load", "freeModel", "language", "start", "push", "finishFile", "next", "close",
     ),
 }
-JNI_FIELD_CONTRACT = {
-    "FeatureConfig": {"sampleRate": "I", "featureDim": "I", "dither": "F"},
-    "OfflineRecognizerConfig": {
-        "featConfig": "Lcom/k2fsa/sherpa/onnx/FeatureConfig;",
-        "modelConfig": "Lcom/k2fsa/sherpa/onnx/OfflineModelConfig;",
-        "hr": "Lcom/k2fsa/sherpa/onnx/HomophoneReplacerConfig;",
-    },
-    "VadModelConfig": {
-        "sileroVadModelConfig": "Lcom/k2fsa/sherpa/onnx/SileroVadModelConfig;",
-        "tenVadModelConfig": "Lcom/k2fsa/sherpa/onnx/TenVadModelConfig;",
-        "sampleRate": "I", "numThreads": "I", "provider": "Ljava/lang/String;", "debug": "Z",
-    },
-    "SileroVadModelConfig": {
-        "model": "Ljava/lang/String;", "threshold": "F", "minSilenceDuration": "F",
-        "minSpeechDuration": "F", "windowSize": "I", "maxSpeechDuration": "F",
-    },
-    "TenVadModelConfig": {
-        "model": "Ljava/lang/String;", "threshold": "F", "minSilenceDuration": "F",
-        "minSpeechDuration": "F", "windowSize": "I", "maxSpeechDuration": "F",
-    },
-}
-JNI_RESULT_CONSTRUCTORS = {
-    "OfflineRecognizerResult": "(Ljava/lang/String;[Ljava/lang/String;[FLjava/lang/String;Ljava/lang/String;Ljava/lang/String;[F)V",
-    "OnlineRecognizerResult": "(Ljava/lang/String;[Ljava/lang/String;[F[F)V",
-    "SpeechSegment": "(I[F)V",
-}
+JNI_FIELD_CONTRACT: dict[str, dict[str, str]] = {}
+JNI_RESULT_CONSTRUCTORS: dict[str, str] = {}
 REFLECTION_CONTRACT = {
     "SelfUpdatePrefs": {
         "INSTANCE": "Lcom/trevornk/ramblr/SelfUpdatePrefs;",
@@ -145,15 +102,17 @@ def permissions(apk: Path) -> str:
 def verify_jni(apk: Path) -> None:
     dex = dex_bytes(apk)
     dex_text = strings(dex)
-    sherpa = archive_bytes(apk, "lib/arm64-v8a/libsherpa-onnx-jni.so")
-    llama = archive_bytes(apk, "lib/arm64-v8a/libllama-cleanup-jni.so")
+    with zipfile.ZipFile(apk) as archive:
+        names = set(archive.namelist())
+    for forbidden in ("lib/arm64-v8a/libsherpa-onnx-jni.so", "lib/arm64-v8a/libllama-cleanup-jni.so", "lib/arm64-v8a/libonnxruntime.so"):
+        require(forbidden not in names, f"{apk}: forbidden legacy native library present: {forbidden}")
+    tinyasr = archive_bytes(apk, "lib/arm64-v8a/libtinyasr_jni.so")
     for descriptor, members in JNI_SURFACES.items():
         require(descriptor.encode() in dex, f"{apk}: missing JNI class {descriptor}")
-        native = llama if "LlamaCppInference" in descriptor else sherpa
         class_symbol = descriptor[1:-1].replace("/", "_").encode()
         for member in members:
             require(member.encode() in dex_text, f"{apk}: missing JNI member string {member}")
-            require(b"Java_" + class_symbol + b"_" + member.encode() in native,
+            require(b"Java_" + class_symbol + b"_" + member.encode() in tinyasr,
                     f"{apk}: native symbol missing for {descriptor}.{member}")
 
 

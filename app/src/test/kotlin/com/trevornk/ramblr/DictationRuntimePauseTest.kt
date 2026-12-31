@@ -269,6 +269,8 @@ class DictationRuntimePauseTest {
     @Test fun `streaming-preview recordings cannot be paused`() {
         val dir = ModelDownloader.modelDir(app, STREAMING_MODEL).apply { mkdirs() }
         ModelDownloader.completeMarker(dir).writeText("")
+        TinyAsrModel.asrFile(dir).writeText("fixture")
+        File(dir, "silero_vad.onnx").writeText("fixture")
         app.getSharedPreferences("ramblr", Context.MODE_PRIVATE).edit()
             .putBoolean("streaming_preview_enabled", true).commit()
         val rt = create(

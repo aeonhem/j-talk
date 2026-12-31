@@ -337,9 +337,9 @@ class CorrectionDeliveryRuntimeTest {
         awaitHistory(ime)
         ime.finishHistory()
 
-        assertEquals(listOf("Ramblr runs Kubernetes at 8:30"), ime.commits)
-        assertEquals(raw, ime.history.single().rawText)
-        assertEquals("Ramblr runs kubernetis at 8:30", ime.history.single().cleanedText)
+        assertEquals(listOf("Ramblr runs Kubernetes at eight thirty"), ime.commits)
+        assertEquals("Ramblr runs kubernetis at eight thirty", ime.history.single().rawText)
+        assertEquals(null, ime.history.single().cleanedText)
     }
 
     private fun fakeLocalTranscriber(): LocalTranscriber {

@@ -120,10 +120,10 @@ class SettingsRegroupInventoryTest {
             // Main
             "Status", "Setup", "History",
             // Transcription (now Speech recognition)
-            "Use cloud transcription", "Dictation language", "Local transcription threads", "Canary language",
+            "Use cloud transcription", "Dictation language", "Local transcription threads",
             "Compress audio before cloud upload", "Live cloud transcription",
             // Cleanup (now AI cleanup)
-            "Improve my dictation with AI", "Local", "Cloud", "Preview before inserting",
+            "Improve my dictation with AI", "Cloud", "Preview before inserting",
             "Remember cleanup style per app", "Offer raw text after cleanup",
             // Cloud providers
             "Add provider", "Fall back to on-device if cloud fails", "Fall back to cloud if on-device fails",
@@ -132,11 +132,11 @@ class SettingsRegroupInventoryTest {
             // Personal vocabulary and snippets
             "Personal vocabulary", "Smart vocabulary suggestions", "Snippets", "Enable snippets", "+ New snippet",
             // Invocation (now Other ways to start / Voice keyboard) and the ring
-            "Floating icon (default)", "System controls", "Ramblr keyboard", "Floating ring",
+            "Floating icon (default)", "System controls", "J-Talk keyboard", "Floating ring",
             "System accessibility button / gesture", "Volume-keys hold", "Quick Settings tile",
-            "Direct shortcut control", "Turn Ramblr off",
+            "Direct shortcut control", "Turn J-Talk off",
             // Behavior (now Floating icon / Recording / Privacy)
-            "Allow hiding the floating icon", "Let automation apps turn Ramblr off", "App exclusions",
+            "Allow hiding the floating icon", "Let automation apps turn J-Talk off", "App exclusions",
             "Auto-hide icon when idle", "Auto-hide delay", "Peeked sliver size", "Single-tap restore and record",
             "Long-press cancels and undoes",
             "Auto-stop after silence", "Silence threshold", "Show the icon",

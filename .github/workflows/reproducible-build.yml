@@ -56,6 +56,9 @@ jobs:
           # flake: it reproduced identically on a re-run. Request only platform-tools.
           packages: platform-tools
 
+      - name: Set up Rust Android target
+        run: rustup target add aarch64-linux-android
+
       - name: Set up Gradle
         # cache-provider: basic pins this to the MIT-licensed caching implementation; v6's
         # default "enhanced" provider loads the proprietary `gradle-actions-caching` library.
@@ -78,8 +81,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 tools/verify_r8_release.py --source \
-            --storefront-apk app/build/outputs/apk/storefront/release/Ramblr-*-storefront-release.apk \
-            --github-apk app/build/outputs/apk/github/release/Ramblr-*-github-release.apk \
+            --storefront-apk app/build/outputs/apk/storefront/release/J-Talk-*-storefront-release.apk \
+            --github-apk app/build/outputs/apk/github/release/J-Talk-*-github-release.apk \
             --storefront-mapping app/build/outputs/mapping/storefrontRelease/mapping.txt \
             --github-mapping app/build/outputs/mapping/githubRelease/mapping.txt
           python3 - <<'PY' > r8-unit-test-summary.txt
@@ -118,7 +121,7 @@ jobs:
           # a matching signed reference binary exists at that URL, or F-Droid's binary
           # comparison has nothing to compare against.
           path: |
-            app/build/outputs/apk/*/release/Ramblr-*-release.apk
+            app/build/outputs/apk/*/release/J-Talk-*-release.apk
             app/build/outputs/mapping/*Release/mapping.txt
             app/build/outputs/mapping/*Release/usage.txt
             app/build/outputs/mapping/*Release/configuration.txt

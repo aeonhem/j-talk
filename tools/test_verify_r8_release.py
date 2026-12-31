@@ -36,25 +36,12 @@ class R8ContractFixturesTest(unittest.TestCase):
             with self.assertRaises(SystemExit):
                 VERIFY.verify_dex_contract_from_classes(classes, github=True)
 
-    def test_accepts_exact_owner_member_type_and_constructor_contract(self):
+    def test_accepts_exact_reflection_contract(self):
         VERIFY.verify_dex_contract_from_classes(valid_classes(), github=True)
 
-    def test_rejects_false_positive_field_in_different_owner(self):
+    def test_rejects_missing_reflection_owner(self):
         classes = valid_classes()
-        owner = "Lcom/k2fsa/sherpa/onnx/FeatureConfig;"
-        classes[owner] = block(("featureDim", "I"), ("dither", "F"))
-        classes["Lcom/k2fsa/sherpa/onnx/OfflineRecognizerConfig;"] += "\n" + block(("sampleRate", "I"))
-        self.assert_rejected(classes)
-
-    def test_rejects_retyped_field(self):
-        classes = valid_classes()
-        classes["Lcom/k2fsa/sherpa/onnx/FeatureConfig;"] = block(
-            ("sampleRate", "F"), ("featureDim", "I"), ("dither", "F"))
-        self.assert_rejected(classes)
-
-    def test_rejects_constructor_descriptor_mutation(self):
-        classes = valid_classes()
-        classes["Lcom/k2fsa/sherpa/onnx/SpeechSegment;"] = block(("<init>", "(I)V"))
+        classes.pop("Lcom/trevornk/ramblr/SelfUpdateCheckWorker;")
         self.assert_rejected(classes)
 
     def test_rejects_reflection_member_type_mutation(self):
@@ -63,6 +50,13 @@ class R8ContractFixturesTest(unittest.TestCase):
             ("INSTANCE", "Lcom/trevornk/ramblr/SelfUpdatePrefs;"),
             ("isNotifyEnabled", "(Landroid/content/Context;)V"))
         self.assert_rejected(classes)
+
+    def test_tinyasr_jni_surface_is_configured(self):
+        self.assertIn("Lcom/trevornk/ramblr/TinyAsrNative;", VERIFY.JNI_SURFACES)
+        self.assertEqual(
+            VERIFY.JNI_SURFACES["Lcom/trevornk/ramblr/TinyAsrNative;"],
+            ("load", "freeModel", "language", "start", "push", "finishFile", "next", "close"),
+        )
 
 
 if __name__ == "__main__":

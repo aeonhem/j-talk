@@ -200,7 +200,7 @@ class DictationRuntimeTest {
         assertTrue(secondListener.events.isEmpty())
         assertTrue(secondEngines.isEmpty())
         assertEquals(
-            "Ramblr is already dictating from another input surface",
+            "J-Talk is already dictating from another input surface",
             ShadowToast.getTextOfLatestToast(),
         )
     }
@@ -540,8 +540,10 @@ class DictationRuntimeTest {
         // An installed (marker present) model whose slot is empty -- the #280 state after a
         // trim or a still-running reload. The dispatch must attempt the load itself and, if it
         // genuinely fails, say so rather than blaming a download that already finished.
-        val dir = java.io.File(app.filesDir, "models/fake-installed-model").apply { mkdirs() }
+        val dir = ModelDownloader.modelDir(app, MODEL_CATALOG.first()).apply { mkdirs() }
         ModelDownloader.completeMarker(dir).writeText("")
+        TinyAsrModel.asrFile(dir).writeText("fixture")
+        java.io.File(dir, "silero_vad.onnx").writeText("fixture")
         try {
             val pcm = realSizedPcm()
             runtime.onTap()

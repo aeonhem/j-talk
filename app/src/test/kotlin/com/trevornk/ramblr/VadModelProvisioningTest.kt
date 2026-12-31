@@ -57,7 +57,7 @@ class VadModelProvisioningTest {
 
     /** Guards the "trivial one-time fetch" claim in #139 — this must not become a bulky download. */
     @Test fun `silero vad stays a small download`() {
-        assertEquals(1, SILERO_VAD_MODEL.sizeMb)
+        assertEquals(2, SILERO_VAD_MODEL.sizeMb)
     }
 
     // --- #169: prefetch at local-mode selection ---------------------------------------------

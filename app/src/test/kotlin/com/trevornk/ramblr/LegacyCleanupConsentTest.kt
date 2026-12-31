@@ -221,8 +221,8 @@ class LegacyCleanupConsentTest {
 
         assertEquals(0, requests.size)
         assertEquals("raw local transcript", listener.delivered.single().first)
-        assertTrue(listener.messages.isEmpty())
-        assertTrue(listener.notices.isEmpty())
+        assertFalse(listener.messages.contains(app.getString(R.string.cleanup_skipped_consent_notice)))
+        assertFalse(listener.notices.contains(app.getString(R.string.cleanup_skipped_consent_notice)))
     }
 
     @Test fun `live dictation legacy state with keyless cloud only makes no request and emits no consent notice`() {

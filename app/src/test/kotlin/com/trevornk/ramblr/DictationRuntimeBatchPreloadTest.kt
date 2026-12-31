@@ -123,7 +123,7 @@ class DictationRuntimeBatchPreloadTest {
         if (!androidx.work.WorkManager.isInitialized()) {
             androidx.work.WorkManager.initialize(app, androidx.work.Configuration.Builder().build())
         }
-        prefs.edit().putString("model_name", "fake-model").commit()
+        prefs.edit().putString("model_name", MODEL_CATALOG.first().archive).commit()
         ProviderChainStore.save(app, cloudOnlyChain)
         newRuntime { offMain.addLast(it) }
     }
@@ -245,13 +245,18 @@ class DictationRuntimeBatchPreloadTest {
     fun `a LOCAL fallback reached after a failing cloud candidate loads on demand and transcribes`() {
         // Cloud first (fails with a server error), LOCAL as the floor; the recognizer was never
         // preloaded -- the state after a trim, an idle unload, or a skipped preload.
-        File(app.filesDir, "models/fake-model").apply { mkdirs() }.also { ModelDownloader.completeMarker(it).writeText("") }
+        val model = MODEL_CATALOG.first()
+        ModelDownloader.modelDir(app, model).apply { mkdirs() }.also {
+            ModelDownloader.completeMarker(it).writeText("")
+            TinyAsrModel.asrFile(it).writeText("fixture")
+            File(it, "silero_vad.onnx").writeText("fixture")
+        }
         val base = server.url("/v1").toString().trimEnd('/')
         ProviderChainStore.save(
             app,
             ProviderChain(
                 listOf(ProviderChainEntry(ProviderKind.OPENAI, "gpt-5.4-mini", baseUrlOverride = base, transcriptionModel = "gpt-transcribe")),
-            ).withLocalFloor("fake-model"),
+            ).withLocalFloor(model.archive),
         )
         ProviderCredentialStore.setLegacyByKind(app, ProviderKind.OPENAI, "test-key")
         server.dispatcher = object : Dispatcher() {
@@ -279,7 +284,12 @@ class DictationRuntimeBatchPreloadTest {
 
     @Test
     fun `use_local with a skipped preload still loads on demand at dictation time`() {
-        File(app.filesDir, "models/fake-model").apply { mkdirs() }.also { ModelDownloader.completeMarker(it).writeText("") }
+        val model = MODEL_CATALOG.first()
+        ModelDownloader.modelDir(app, model).apply { mkdirs() }.also {
+            ModelDownloader.completeMarker(it).writeText("")
+            TinyAsrModel.asrFile(it).writeText("fixture")
+            File(it, "silero_vad.onnx").writeText("fixture")
+        }
         prefs.edit().putBoolean("use_local", true).commit()
         newRuntime { thread { it() } }
 

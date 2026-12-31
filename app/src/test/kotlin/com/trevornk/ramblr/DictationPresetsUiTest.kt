@@ -135,7 +135,7 @@ class DictationPresetsUiTest {
 
         val lower = allText.lowercase()
         assertTrue(allText.contains("on-device-only", ignoreCase = true))
-        assertTrue(allText.contains("fixed prompt", ignoreCase = true))
+        assertTrue(allText.contains("requires cloud cleanup", ignoreCase = true))
         assertFalse("Must not claim 100% physical privacy", lower.contains("100% private") || lower.contains("zero network"))
         assertFalse("Must not make unmeasured speed claims", lower.contains("fastest"))
         assertFalse("Must not make unmeasured accuracy claims", lower.contains("highest accuracy"))

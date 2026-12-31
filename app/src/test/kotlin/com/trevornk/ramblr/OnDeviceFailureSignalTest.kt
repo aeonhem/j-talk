@@ -83,11 +83,16 @@ class OnDeviceFailureSignalTest {
         if (!androidx.work.WorkManager.isInitialized()) {
             androidx.work.WorkManager.initialize(app, androidx.work.Configuration.Builder().build())
         }
+        val model = MODEL_CATALOG.first()
         app.getSharedPreferences("ramblr", Context.MODE_PRIVATE).edit()
             .putBoolean("use_local", true)
-            .putString("model_name", "fake-model")
+            .putString("model_name", model.archive)
             .commit()
-        File(app.filesDir, "models/fake-model").apply { mkdirs() }.also { ModelDownloader.completeMarker(it).writeText("") }
+        ModelDownloader.modelDir(app, model).apply { mkdirs() }.also {
+            ModelDownloader.completeMarker(it).writeText("")
+            TinyAsrModel.asrFile(it).writeText("fixture")
+            File(it, "silero_vad.onnx").writeText("fixture")
+        }
         runtime = DictationRuntime(
             app,
             listener,

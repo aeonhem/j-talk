@@ -216,7 +216,7 @@ class CanFallBackToCloudCleanupTest {
         )
         val offMulti = CloudProviderActivity.selectionVoiceCloudSubtitleFor(consentGranted = false, plan = multi)
         assertEquals(
-            "Off — Ramblr will ask before sending selected text to api.openai.com, api.anthropic.com",
+            "Off — J-Talk will ask before sending selected text to api.openai.com, api.anthropic.com",
             offMulti,
         )
 
