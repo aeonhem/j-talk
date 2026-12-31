@@ -3,9 +3,9 @@
 J-Talk is an offline-first Android dictation app merging Ramblr's Android UI and cloud-fallback pipeline with Telegram's TinyASR (`tinyasr/`, Apache-2.0) Rust speech-to-text engine.
 
 ## Toolchain
-- JDK: OpenJDK 21 (Gradle compiles Kotlin/Java with JVM target 17)
-- Android SDK: `C:\Users\aeonh\AppData\Local\Android\Sdk` (`ANDROID_HOME`), NDK `27.2.12479018`, CMake `3.22.1`
-- Rust: `C:\Users\aeonh\.cargo\bin\cargo.exe` with `aarch64-linux-android` target installed
+- JDK: OpenJDK 17+ (Gradle compiles Kotlin/Java with JVM target 17)
+- Android SDK: `ANDROID_HOME` with NDK `27.2.12479018` and CMake `3.22.1`
+- Rust: `cargo` with `aarch64-linux-android` target installed
 - Build `libtinyasr.a`: `cargo build --release --target aarch64-linux-android --features c-api` inside `tinyasr/`
 
 ## Build and Test Gates

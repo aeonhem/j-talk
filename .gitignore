@@ -27,3 +27,6 @@ google-services.json
 tinyasr/target/
 _refs/
 
+
+dist/
+
